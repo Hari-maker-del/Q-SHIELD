@@ -36,7 +36,7 @@ def main() -> None:
     for row in result["known_attack_classification"]["per_class"]:
         md.append(f"| {row['label']} | {row['precision']:.3f} | {row['recall']:.3f} | {row['f1']:.3f} | {row['support']} |")
     md += ["", "## Interpretation", result["interpretation"], "", "## Limitations"] + [f"- {x}" for x in result["limitations"]]
-    (out / "phase15-threat-intelligence.md").write_text("\\n".join(md) + "\\n", encoding="utf-8")
+    (out / "phase15-threat-intelligence.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
