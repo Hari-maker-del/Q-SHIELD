@@ -16,6 +16,12 @@ type AttackResult = {
 };
 type TeleportResult = {measurement:number[];correction:string;fidelity:number};
 type HistoryItem = {id:number;attack:string;detection:number;fp:number;time:string};
+type ProtocolResult = {
+  status:string;accepted:boolean;attack:string;attack_stage:string;attack_applied:boolean;
+  rejection_stage:string|null;trent_verification:{accepted:boolean;state_fidelity:number;equal_fraction:number;equal_count:number;repetitions:number}|null;
+  bob_verification:{accepted:boolean;state_fidelity:number;equal_fraction:number;equal_count:number;repetitions:number}|null;
+  teleportation_fidelities:number[];event_log:{step:number;actor:string;event:string}[];limitations:string[];
+};
 const pct = (v:number) => (v*100).toFixed(1)+"%";
 
 function Metric({label,value,note}:{label:string;value:string;note:string}) {
@@ -31,6 +37,8 @@ export default function App() {
   const [teleport,setTeleport]=useState<TeleportResult|null>(null),[teleLoading,setTeleLoading]=useState(false);
   const [qState,setQState]=useState("X+"),[key,setKey]=useState("1011"),[qotp,setQotp]=useState<{roundtrip_fidelity:number;status:string}|null>(null);
   const [qLoading,setQLoading]=useState(false),[fmax,setFmax]=useState(.1),[lambda,setLambda]=useState(64),[bound,setBound]=useState<number|null>(null);
+  const [protocolAttack,setProtocolAttack]=useState("none"),[protocolStage,setProtocolStage]=useState("alice_to_bob");
+  const [protocolProbability,setProtocolProbability]=useState(1),[protocolResult,setProtocolResult]=useState<ProtocolResult|null>(null),[protocolLoading,setProtocolLoading]=useState(false);
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
   const chosen=useMemo(()=>ATTACKS.find(x=>x[0]===attack),[attack]);
 
@@ -66,7 +74,7 @@ export default function App() {
     try{const d=await request("/api/security/false-accept-bound",{f_max:fmax,repetitions:lambda});setBound(d.upper_bound);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["security","Security bounds","04"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["protocol","Signature protocol","04"],["security","Security bounds","05"]];
 
   return <div className="shell">
     <aside className="sidebar">
@@ -121,8 +129,33 @@ export default function App() {
         </div>
       </section>
 
+      <section id="protocol" className="section">
+        <div className="section-head"><div><small>04 / END-TO-END WORKFLOW</small><h2>Alice · Bob · Trent protocol</h2></div><label>ARBITRATED SIGNATURE DEMO</label></div>
+        <div className="tools-grid">
+          <form className="panel tool" onSubmit={runProtocol}>
+            <div className="panel-head"><div><small>PROTOCOL EXPERIMENT</small><h3>Configure a signature run</h3></div><span className="glyph">⇄</span></div>
+            <p>Run Alice's message preparation, Bob's teleportation relay, Trent's arbitrator check, and Bob's final verification.</p>
+            <label>MESSAGE STATE</label><select value={state} onChange={e=>setState(e.target.value)}>{STATES.map(s=><option key={s}>{s}</option>)}</select>
+            <label>ADVERSARIAL SCENARIO</label><select value={protocolAttack} onChange={e=>setProtocolAttack(e.target.value)}>{[["none","No attack"],["bit_flip","Bit flip"],["phase_flip","Phase flip"],["depolarizing","Depolarizing"],["amplitude_damping","Amplitude damping"],["intercept_resend","Intercept and resend"],["forgery","Forgery"],["replay","Replay guard"],["impersonation","Impersonation guard"]].map(([v,l])=><option value={v} key={v}>{l}</option>)}</select>
+            {protocolAttack!=="none"&&protocolAttack!=="replay"&&protocolAttack!=="impersonation"&&<><label>ATTACK INJECTION STAGE</label><select value={protocolStage} onChange={e=>setProtocolStage(e.target.value)}><option value="alice_to_bob">Alice → Bob</option><option value="bob_to_trent">Bob → Trent</option><option value="trent_to_bob">Trent → Bob</option></select><div className="range-head"><label>ATTACK PROBABILITY</label><b>{pct(protocolProbability)}</b></div><input className="range" type="range" min="0" max="1" step=".05" value={protocolProbability} onChange={e=>setProtocolProbability(+e.target.value)}/></>}
+            <div className="fields"><div><label>VERIFICATION REPETITIONS</label><input type="number" min="1" max="10000" value={reps} onChange={e=>setReps(+e.target.value)}/></div><div><label>ACCEPTANCE THRESHOLD</label><input type="number" min=".51" max="1" step=".01" value={threshold} onChange={e=>setThreshold(+e.target.value)}/></div></div>
+            <button className="primary" disabled={!online||protocolLoading}>{protocolLoading?"Running protocol…":"Execute full protocol ↗"}</button>
+          </form>
+          <div className="panel tool protocol-result">
+            <div className="panel-head"><div><small>PROTOCOL OUTCOME</small><h3>{protocolResult?protocolResult.status:"Awaiting execution"}</h3></div><span className="chip">{protocolResult?(protocolResult.accepted?"ACCEPTED":"REJECTED"):"NO RUN"}</span></div>
+            {protocolResult?<><div className="protocol-checks">
+              <div><small>TRENT VERIFICATION</small><b className={protocolResult.trent_verification?.accepted?"good":"bad"}>{protocolResult.trent_verification?protocolResult.trent_verification.accepted?"PASS":"REJECT":"NOT REACHED"}</b>{protocolResult.trent_verification&&<span>Fidelity {protocolResult.trent_verification.state_fidelity.toFixed(4)} · {protocolResult.trent_verification.equal_count}/{protocolResult.trent_verification.repetitions}</span>}</div>
+              <div><small>BOB VERIFICATION</small><b className={protocolResult.bob_verification?.accepted?"good":"bad"}>{protocolResult.bob_verification?protocolResult.bob_verification.accepted?"PASS":"REJECT":"NOT REACHED"}</b>{protocolResult.bob_verification&&<span>Fidelity {protocolResult.bob_verification.state_fidelity.toFixed(4)} · {protocolResult.bob_verification.equal_count}/{protocolResult.bob_verification.repetitions}</span>}</div>
+            </div>
+            <div className="timeline">{protocolResult.event_log.map((event)=><div className="timeline-item" key={event.step}><i>{String(event.step).padStart(2,"0")}</i><div><b>{event.actor}</b><p>{event.event}</p></div></div>)}</div>
+            <div className="notice"><b>LIMITATIONS</b><span>{protocolResult.limitations.join(" ")}</span></div>
+            </>:<div className="empty"><div>⇄</div><b>No protocol run yet</b><p>Execute the honest flow first, then inject attacks at each transfer boundary to observe where verification rejects.</p></div>}
+          </div>
+        </div>
+      </section>
+
       <section id="security" className="section">
-        <div className="section-head"><div><small>04 / STATISTICAL SECURITY</small><h2>False-acceptance analysis</h2></div><label>MODEL-DEPENDENT BOUND</label></div>
+        <div className="section-head"><div><small>05 / STATISTICAL SECURITY</small><h2>False-acceptance analysis</h2></div><label>MODEL-DEPENDENT BOUND</label></div>
         <div className="tools-grid">
           <form className="panel tool" onSubmit={calcBound}><div className="panel-head"><div><small>BOUND CALCULATOR</small><h3>Configure parameters</h3></div><span className="glyph">ƒ</span></div><label>MAXIMUM ADVERSARIAL FIDELITY · FMAX</label><input type="number" min="0" max="1" step=".01" value={fmax} onChange={e=>setFmax(+e.target.value)}/><label>VERIFICATION REPETITIONS · λ</label><input type="number" min="1" max="100000" value={lambda} onChange={e=>setLambda(+e.target.value)}/><div className="formula">P(false accept) ≤ ((1 + Fmax) / 2)<sup>λ</sup></div><button className="secondary" disabled={!online}>Calculate upper bound ↗</button></form>
           <div className="panel bound-result"><small>CALCULATED UPPER BOUND</small><strong>{bound===null?"—":bound.toExponential(4)}</strong><p>{bound===null?"Enter model parameters and calculate the theoretical upper bound under the stated assumptions.": "For Fmax = "+fmax+" and λ = "+lambda+". This bound assumes repeated independent ideal tests."}</p><div className="notice"><b>CAUTION</b><span>This expression is not a universal security guarantee. Validity depends on the protocol and threat model.</span></div></div>
