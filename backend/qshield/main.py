@@ -9,7 +9,7 @@ from .attacks import ATTACKS, run_attack
 from .protocol import PROTOCOL_ATTACKS, run_protocol
 from .statistics import binomial_acceptance_probability
 from .adversarial import collective_shared_ancilla_attack, create_authenticated_packet, entangling_ancilla_attack, verify_packet_once
-from .density_simulator import run_density_circuit
+from .density_simulator import run_density_circuit\nfrom .phase11_lab import run_adversarial_circuit_experiment
 from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
@@ -268,6 +268,25 @@ def density_simulator_run(payload: DensityCircuitRequest):
             initial_bits=payload.initial_bits,
             initial_labels=payload.initial_labels,
             operations=payload.operations,
+            seed=payload.seed,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/advanced/circuit-experiment")
+def advanced_circuit_experiment(payload: AdversarialCircuitRequest):
+    try:
+        return run_adversarial_circuit_experiment(
+            signal_qubits=payload.signal_qubits,
+            initial_labels=payload.initial_labels,
+            operations=payload.operations,
+            attack_type=payload.attack_type,
+            attack_position=payload.attack_position,
+            attack_target=payload.attack_target,
+            attack_strength=payload.attack_strength,
+            repetitions=payload.repetitions,
+            detection_threshold=payload.detection_threshold,
             seed=payload.seed,
         )
     except ValueError as exc:
