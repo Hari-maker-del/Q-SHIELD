@@ -106,3 +106,12 @@ jobs:
           name: q-shield-phase11-adversarial-circuits
           path: phase11-report/
           if-no-files-found: error
+
+      - name: Generate Phase 16 intelligence-fusion report
+        run: python -m qshield.phase16_report --output-dir ../phase16-report --seed 20261601
+      - name: Upload Phase 16 intelligence-fusion reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: q-shield-phase16-intelligence-fusion
+          path: phase16-report/
+          if-no-files-found: error
