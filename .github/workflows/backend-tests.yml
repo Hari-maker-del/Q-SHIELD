@@ -61,3 +61,12 @@ jobs:
           name: q-shield-phase9-density-simulator
           path: phase9-report/
           if-no-files-found: error
+
+      - name: Generate Phase 11 adversarial circuit report
+        run: python -m qshield.phase11_report --output-dir ../phase11-report --seed 20261211
+      - name: Upload Phase 11 adversarial circuit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: q-shield-phase11-adversarial-circuits
+          path: phase11-report/
+          if-no-files-found: error
