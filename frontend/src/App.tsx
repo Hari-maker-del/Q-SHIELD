@@ -21,6 +21,7 @@ type CircuitResult = {n_qubits:number;density_matrix:number[][][];measurement_pr
 type Phase11Result = {attack_type:string;signal_qubits:number;attack_position:number;attack_strength:number|null;repetitions:number;seed:number;mean_fidelity:number;fidelity_min:number;fidelity_max:number;mean_trace_distance:number;mean_signal_purity:number;mean_signal_entropy_bits:number;mean_probe_entropy_bits:number;mean_signal_probe_mutual_information_bits:number;flagged_runs:number;detection_rate:number;detection_rate_wilson_95ci:number[];per_run:{run:number;fidelity:number;trace_distance:number;flagged:boolean}[];attack_events:{index:number;type:string;name?:string;targets:number[]}[];interpretation:string;limitations:string[]};
 type Phase12Result = {phase:number;honest_baseline:{trials:number;false_rejection_rate:number;false_rejection_rate_wilson_95ci:number[]};attacked_population:{trials:number;false_acceptance_rate:number;false_acceptance_rate_wilson_95ci:number[]};ranking:{attack:string;stage:string;trials:number;false_acceptances:number;false_acceptance_rate:number}[];limitations:string[]};
 type Phase13Result = {phase:number;threshold_results:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;balanced_error_rate:number;youden_j:number;false_acceptance_rate_wilson_95ci:number[];false_rejection_rate_wilson_95ci:number[]}[];pareto_thresholds:number[];recommended_threshold:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;balanced_error_rate:number;criterion:string};constrained_recommendation:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;criterion:string}|null;limitations:string[]};
+type Phase14Result = {phase:number;training:{static_threshold:number;adaptive_thresholds:Record<string,number>};holdout:{static_policy:{utility_cost:number;false_acceptance_rate:number;false_rejection_rate:number;attack_trials:number};adaptive_policy:{utility_cost:number;false_acceptance_rate:number;false_rejection_rate:number;attack_trials:number};utility_improvement:number;by_attack:{attack:string;threshold_selected:number;static:{false_acceptance_rate:number;false_rejection_rate:number};adaptive:{false_acceptance_rate:number;false_rejection_rate:number}}[]};limitations:string[]};
 type ProtocolResult = {
   status:string;accepted:boolean;attack:string;attack_stage:string;attack_applied:boolean;
   rejection_stage:string|null;trent_verification:{accepted:boolean;state_fidelity:number;equal_fraction:number;equal_count:number;repetitions:number}|null;
@@ -47,6 +48,7 @@ export default function App() {
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
   const [phase12Result,setPhase12Result]=useState<Phase12Result|null>(null),[phase12Loading,setPhase12Loading]=useState(false);
   const [phase13Result,setPhase13Result]=useState<Phase13Result|null>(null),[phase13Loading,setPhase13Loading]=useState(false);
+  const [phase14Result,setPhase14Result]=useState<Phase14Result|null>(null),[phase14Loading,setPhase14Loading]=useState(false);
   const [circuitQubits,setCircuitQubits]=useState(2),[circuitOps,setCircuitOps]=useState<CircuitOp[]>([]);
   const [gateTarget,setGateTarget]=useState(0),[channelProbability,setChannelProbability]=useState(.15),[rotationAngle,setRotationAngle]=useState(1.5708);
   const [circuitResult,setCircuitResult]=useState<CircuitResult|null>(null),[circuitLoading,setCircuitLoading]=useState(false);
@@ -114,12 +116,21 @@ export default function App() {
     } catch(err) {setError(err instanceof Error?err.message:"Phase 13 optimization failed");}
     finally {setPhase13Loading(false);}
   }
+
+  async function runPhase14() {
+    setPhase14Loading(true);setError("");
+    try {
+      const d=await request("/api/evaluation/phase14",{thresholds:[0.70,0.80,0.90,0.95],training_seeds:[seed+1401,seed+1402],holdout_seeds:[seed+1411,seed+1412],attacks:["bit_flip","intercept_resend","forgery"],states:["X+","Y+"],measurement_bases:["X","Y","Z"],stages:["alice_to_bob","bob_to_trent","trent_to_bob"],runs_per_scenario:1,verification_repetitions:24,false_accept_cost:3}) as Phase14Result;
+      setPhase14Result(d);
+    } catch(err) {setError(err instanceof Error?err.message:"Phase 14 adaptive defense failed");}
+    finally {setPhase14Loading(false);}
+  }
   async function calcBound(e:FormEvent) {
     e.preventDefault();setError("");
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["phase12","Security evaluation","07"],["phase13","Threshold optimizer","08"],["security","Security bounds","09"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["phase12","Security evaluation","07"],["phase13","Threshold optimizer","08"],["phase14","Adaptive defense","09"],["security","Security bounds","10"]];
 
   function addGate(name:string, targets:number[]) {
     setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
@@ -365,6 +376,31 @@ export default function App() {
             </div>
             <div className="notice"><b>FRR-CONSTRAINED OPTION</b><span>{phase13Result.constrained_recommendation?("Threshold "+phase13Result.constrained_recommendation.threshold.toFixed(2)+" meets the configured 5% FRR ceiling with FAR "+pct(phase13Result.constrained_recommendation.false_acceptance_rate)+"."):"No tested threshold met the configured 5% FRR ceiling."}</span></div>
             <div className="notice"><b>LIMITATIONS</b><span>{phase13Result.limitations.join(" ")}</span></div>
+          </>}
+        </div>
+      </section>
+
+      <section id="phase14" className="section">
+        <div className="section-head"><div><small>09 / PHASE 14 · RED TEAM VS BLUE TEAM</small><h2>Adaptive defense lab</h2></div><label>TRAIN / HOLDOUT EVALUATION</label></div>
+        <div className="panel tool">
+          <div className="panel-head"><div><small>BOUNDED POLICY LEARNING</small><h3>Compare static and attack-specific verification</h3></div><span className="chip">{phase14Result?"HOLDOUT COMPLETE":"READY TO RUN"}</span></div>
+          <p>The red team selects from known attack families. The blue team learns one global threshold and one threshold per attack family using training seeds, then compares both policies on disjoint held-out seeds. False acceptance is weighted three times false rejection in the default utility score.</p>
+          <button className="primary" disabled={!online||phase14Loading} onClick={()=>void runPhase14()}>{phase14Loading?"Training policies and evaluating holdout…":"Run red-team / blue-team evaluation ↗"}</button>
+          {phase14Result&&<>
+            <div className="metrics">
+              <Metric label="STATIC HOLDOUT COST" value={phase14Result.holdout.static_policy.utility_cost.toFixed(3)} note={"Global threshold "+phase14Result.training.static_threshold.toFixed(2)}/>
+              <Metric label="ADAPTIVE HOLDOUT COST" value={phase14Result.holdout.adaptive_policy.utility_cost.toFixed(3)} note="Attack-specific thresholds"/>
+              <Metric label="UTILITY IMPROVEMENT" value={phase14Result.holdout.utility_improvement.toFixed(3)} note="Positive favors adaptive"/>
+              <Metric label="ADAPTIVE HOLDOUT FAR" value={pct(phase14Result.holdout.adaptive_policy.false_acceptance_rate)} note="Attack acceptance fraction"/>
+            </div>
+            <div className="analyst"><small>HELD-OUT PERFORMANCE BY ATTACK FAMILY</small>
+              <div className="history">
+                <div className="history-row history-head"><span>ATTACK</span><span>ADAPTIVE τ</span><span>STATIC FAR</span><span>ADAPTIVE FAR</span></div>
+                {phase14Result.holdout.by_attack.map(row=><div className="history-row" key={row.attack}><b>{row.attack.replace(/_/g," ")}</b><span>{row.threshold_selected.toFixed(2)}</span><span>{pct(row.static.false_acceptance_rate)}</span><span>{pct(row.adaptive.false_acceptance_rate)}</span></div>)}
+              </div>
+            </div>
+            <div className="notice"><b>POLICY INTERPRETATION</b><span>Adaptive policy selects thresholds by known attack label. A positive utility improvement favors the adaptive policy under the configured cost ratio; negative means the static baseline performed better on these held-out runs.</span></div>
+            <div className="notice"><b>LIMITATIONS</b><span>{phase14Result.limitations.join(" ")}</span></div>
           </>}
         </div>
       </section>
