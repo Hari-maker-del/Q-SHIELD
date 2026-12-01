@@ -84,3 +84,34 @@ def test_threshold_aware_probability_rejects_invalid_threshold():
         "f_max": 0.2, "repetitions": 8, "acceptance_threshold": 0.5
     })
     assert response.status_code == 422
+
+
+def test_phase8_entangling_attack_endpoint():
+    response = client.post("/api/advanced/entangling-attack", json={"state": "X+"})
+    assert response.status_code == 200
+    assert response.json()["output_purity"] == pytest.approx(0.5)
+
+
+def test_phase8_collective_attack_endpoint():
+    response = client.post("/api/advanced/collective-attack", json={
+        "first_state": "X+", "second_state": "X-"
+    })
+    assert response.status_code == 200
+    assert len(response.json()["reduced_signal_density_matrix"]) == 4
+
+
+def test_phase8_transcript_create_and_verify_endpoints():
+    body = {
+        "key": "demo-key-with-at-least-16-chars",
+        "session_id": "session-0001",
+        "sequence": 0,
+        "payload": {"event": "signed"}
+    }
+    packet = client.post("/api/advanced/transcript/create", json=body)
+    assert packet.status_code == 200
+    verified = client.post("/api/advanced/transcript/verify", json={
+        "key": body["key"], "expected_session_id": body["session_id"],
+        "packet": packet.json()
+    })
+    assert verified.status_code == 200
+    assert verified.json()["accepted"] is True
