@@ -134,14 +134,7 @@ def run_multihop_correlated_evaluation(
 
     single_rows: list[dict[str, Any]] = []
     for label in selected_states:
-        vector = state_from_label(label)
-        reference = vector.copy()
-        rho = np.outer(vector, vector.conj())
-        stage_results = []
-        for stage, probability in zip(STAGES, stage_probabilities):
-            rho = _apply_stage(rho, selected_channels[0], probability, [0]) if len(selected_channels) == 1 else rho
-            # Each selected channel is evaluated as an independent full path below.
-            stage_results.append((stage, probability))
+        reference = state_from_label(label)
         for channel in selected_channels:
             path = np.outer(reference, reference.conj())
             trajectory = []
