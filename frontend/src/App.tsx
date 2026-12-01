@@ -254,7 +254,7 @@ export default function App() {
             <label>INSERT ATTACK AFTER OPERATION</label>
             <input type="number" min="0" max={phase11Ops.length} value={phase11Position} onChange={e=>setPhase11Position(Math.max(0,Math.min(phase11Ops.length,+e.target.value)))}/>
             <small className="field-note">0 = before the first operation; {phase11Ops.length} = after the final operation.</small>
-            <div className="range-head"><label>{phase11Attack==="coherent_rotation"?"ROTATION ANGLE":"ATTACK PROBABILITY"}</label><b>{phase11Attack==="coherent_rotation"?phase11Strength.toFixed(2)+" rad":pct(phase11Strength)}</b></div>
+            <div className="range-head"><label>{phase11Attack==="coherent_rotation"?"ROTATION ANGLE":phase11Attack==="entangling_probe"?"PROBE COUPLING":"ATTACK PROBABILITY"}</label><b>{phase11Attack==="coherent_rotation"?phase11Strength.toFixed(2)+" rad":pct(phase11Strength)}</b></div>
             <input className="range" type="range" min="0" max={phase11Attack==="coherent_rotation"?6.2832:1} step=".05" value={phase11Strength} onChange={e=>setPhase11Strength(+e.target.value)}/>
             <label>REPEATED RUNS</label><input type="number" min="1" max="200" value={phase11Repeats} onChange={e=>setPhase11Repeats(Math.max(1,Math.min(200,+e.target.value)))}/>
             <div className="range-head"><label>FIDELITY FLAG THRESHOLD</label><b>{pct(phase11Threshold)}</b></div>
