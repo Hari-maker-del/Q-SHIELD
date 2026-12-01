@@ -181,3 +181,15 @@ This is not a universal security guarantee. Applicability depends on protocol de
 ## License
 
 A license has not yet been selected. Until one is added, all rights are reserved by the repository owner. Do not assume the code is available for reuse under an open-source license.
+
+
+## Phase 12 — Quantum Security Evaluation Engine
+
+Phase 12 evaluates actual end-to-end Alice–Bob–Trent verifier decisions, reporting honest false-rejection rate, attack-injected false-acceptance rate, Wilson 95% confidence intervals, and empirical attack rankings across Pauli states, measurement bases, and protocol stages.
+
+- API: `POST /api/evaluation/phase12`
+- Report: `python -m qshield.phase12_report --output-dir ../phase12-report --seed 20261212`
+- Documentation: [Phase 12 security evaluation](docs/phase12-security-evaluation.md)
+- CI artifact: `q-shield-phase12-security-evaluation`
+
+The results are empirical for this idealized simulator and are not a formal cryptographic security proof.
