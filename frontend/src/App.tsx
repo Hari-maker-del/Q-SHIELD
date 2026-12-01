@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 const API = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 const ATTACKS = [
@@ -44,7 +44,7 @@ export default function App() {
     const r=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const d=await r.json();if(!r.ok)throw new Error(d.detail||"Request failed");return d;
   }
-  async function runAttack(e:React.FormEvent) {
+  async function runAttack(e:FormEvent) {
     e.preventDefault();setLoading(true);setError("");
     try {
       const d=await request("/api/attack",{attack,state,trials,strength,seed,measurement_basis:basis,verification_repetitions:reps,acceptance_threshold:threshold}) as AttackResult;
@@ -61,7 +61,7 @@ export default function App() {
     try{setQotp(await request("/api/qotp/roundtrip",{state:qState,key:key.split("").map(Number)}));}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}finally{setQLoading(false);}
   }
-  async function calcBound(e:React.FormEvent) {
+  async function calcBound(e:FormEvent) {
     e.preventDefault();setError("");
     try{const d=await request("/api/security/false-accept-bound",{f_max:fmax,repetitions:lambda});setBound(d.upper_bound);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
