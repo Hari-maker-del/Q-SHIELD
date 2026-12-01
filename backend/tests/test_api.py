@@ -65,3 +65,20 @@ def test_protocol_attack_catalog():
 def test_protocol_invalid_attack_rejected():
     response = client.post("/api/protocol/run", json={"attack": "not_an_attack"})
     assert response.status_code == 400
+
+
+
+def test_threshold_aware_false_accept_probability():
+    response = client.post("/api/security/false-accept-probability", json={
+        "f_max": 0.0, "repetitions": 3, "acceptance_threshold": 2 / 3
+    })
+    assert response.status_code == 200
+    assert response.json()["false_accept_probability"] == 0.5
+    assert response.json()["minimum_equal_outcomes"] == 2
+
+
+def test_threshold_aware_probability_rejects_invalid_threshold():
+    response = client.post("/api/security/false-accept-probability", json={
+        "f_max": 0.2, "repetitions": 8, "acceptance_threshold": 0.5
+    })
+    assert response.status_code == 422
