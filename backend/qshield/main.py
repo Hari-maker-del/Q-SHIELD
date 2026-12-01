@@ -13,6 +13,7 @@ from .density_simulator import run_density_circuit
 from .phase11_lab import run_adversarial_circuit_experiment
 from .phase12_evaluation import run_security_evaluation
 from .phase13_optimization import run_threshold_optimization
+from .phase14_adaptive import run_adaptive_defense
 from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
@@ -234,6 +235,27 @@ def phase12_evaluation(payload: Phase12EvaluationRequest):
 def phase13_optimization(payload: Phase13OptimizationRequest):
     try:
         return run_threshold_optimization(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class Phase14AdaptiveRequest(BaseModel):
+    thresholds: list[float] = Field(default_factory=lambda: [0.70, 0.80, 0.90, 0.95], min_length=2, max_length=10)
+    training_seeds: list[int] = Field(default_factory=lambda: [20261401, 20261402], min_length=1, max_length=5)
+    holdout_seeds: list[int] = Field(default_factory=lambda: [20261411, 20261412], min_length=1, max_length=5)
+    attacks: list[str] = Field(default_factory=lambda: ["bit_flip", "intercept_resend", "forgery"], min_length=1, max_length=8)
+    states: list[str] | None = None
+    measurement_bases: list[str] | None = None
+    stages: list[str] | None = None
+    runs_per_scenario: int = Field(default=2, ge=1, le=10)
+    verification_repetitions: int = Field(default=32, ge=1, le=256)
+    false_accept_cost: float = Field(default=3.0, gt=0, le=20)
+
+
+@app.post("/api/evaluation/phase14")
+def phase14_adaptive(payload: Phase14AdaptiveRequest):
+    try:
+        return run_adaptive_defense(**payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
