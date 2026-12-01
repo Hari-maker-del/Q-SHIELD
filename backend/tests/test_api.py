@@ -153,7 +153,7 @@ def test_phase11_adversarial_circuit_endpoint():
         "signal_qubits": 1,
         "initial_labels": ["X+"],
         "operations": [],
-        "attack_type": "entangling_probe",
+        "attack_type": "entangling_probe", "attack_strength": 0.5,
         "repetitions": 3,
         "seed": 21
     })
