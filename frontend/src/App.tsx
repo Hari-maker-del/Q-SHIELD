@@ -48,7 +48,8 @@ type QDSPhase17Result = {
 
 type PhaseDAuthResult = {status:string;accepted:boolean;authenticated_transcript:{event_count:number;accepted:boolean;events:{sequence:number;stage:string;accepted:boolean;reason:string}[]};assumptions_and_limitations:string[]};
 type PhaseDDensityResult = {phase:string;configuration:{scenario_count:number;probability:number};scenarios:{state:string;channel:string;stage:string;state_fidelity:number;purity:number;von_neumann_entropy_bits:number;minimum_eigenvalue:number}[];limitations:string[]};
-\nconst pct = (v:number) => (v*100).toFixed(1)+"%";
+
+const pct = (v:number) => (v*100).toFixed(1)+"%";
 
 function Metric({label,value,note}:{label:string;value:string;note:string}) {
   return <article className="metric"><span>{label}</span><strong>{value}</strong><small>{note}</small></article>;
@@ -68,7 +69,8 @@ export default function App() {
   const [qdsLambda,setQdsLambda]=useState(4),[qdsAttack,setQdsAttack]=useState("none"),[qdsStage,setQdsStage]=useState("alice_to_bob");
   const [qdsResult,setQdsResult]=useState<QDSResult|null>(null),[qdsLoading,setQdsLoading]=useState(false);
   const [phase17Result,setPhase17Result]=useState<QDSPhase17Result|null>(null),[phase17Loading,setPhase17Loading]=useState(false);
-  const [phase17Runs,setPhase17Runs]=useState(5),[phase17Lambda,setPhase17Lambda]=useState(4);\n  const [phaseDAuth,setPhaseDAuth]=useState<PhaseDAuthResult|null>(null),[phaseDDensity,setPhaseDDensity]=useState<PhaseDDensityResult|null>(null),[phaseDLoading,setPhaseDLoading]=useState(false);
+  const [phase17Runs,setPhase17Runs]=useState(5),[phase17Lambda,setPhase17Lambda]=useState(4);
+  const [phaseDAuth,setPhaseDAuth]=useState<PhaseDAuthResult|null>(null),[phaseDDensity,setPhaseDDensity]=useState<PhaseDDensityResult|null>(null),[phaseDLoading,setPhaseDLoading]=useState(false);
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
   const [phase12Result,setPhase12Result]=useState<Phase12Result|null>(null),[phase12Loading,setPhase12Loading]=useState(false);
   const [phase13Result,setPhase13Result]=useState<Phase13Result|null>(null),[phase13Loading,setPhase13Loading]=useState(false);
@@ -169,7 +171,8 @@ export default function App() {
     } catch(err) {setError(err instanceof Error?err.message:"Phase D evaluation failed");}
     finally {setPhaseDLoading(false);}
   }
-\n  async function runPhase12() {
+
+  async function runPhase12() {
     setPhase12Loading(true);setError("");
     try {
       const d=await request("/api/evaluation/phase12",{runs_per_scenario:5,verification_repetitions:64,acceptance_threshold:threshold,seed});
