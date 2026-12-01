@@ -37,3 +37,11 @@ jobs:
           name: q-shield-phase6-validation
           path: phase6-report/
           if-no-files-found: error
+      - name: Generate Phase 7 research benchmark
+        run: python -m qshield.research_benchmark --output-dir ../phase7-report --seed 20261202 --replicates 10 --trials-per-replicate 200 --attack-probability 0.35 --verification-repetitions 64 --acceptance-threshold 0.90
+      - name: Upload Phase 7 research reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: q-shield-phase7-research
+          path: phase7-report/
+          if-no-files-found: error
