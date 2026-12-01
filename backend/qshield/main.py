@@ -9,6 +9,7 @@ from .attacks import ATTACKS, run_attack
 from .protocol import PROTOCOL_ATTACKS, run_protocol
 from .statistics import binomial_acceptance_probability
 from .adversarial import collective_shared_ancilla_attack, create_authenticated_packet, entangling_ancilla_attack, verify_packet_once
+from .density_simulator import run_density_circuit
 from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
@@ -58,6 +59,14 @@ class AcceptanceProbabilityRequest(BaseModel):
     f_max: float = Field(ge=0, le=1)
     repetitions: int = Field(ge=1, le=10000)
     acceptance_threshold: float = Field(default=0.90, gt=0.5, le=1)
+
+
+class DensityCircuitRequest(BaseModel):
+    n_qubits: int = Field(ge=1, le=8)
+    initial_bits: list[int] | None = None
+    initial_labels: list[str] | None = None
+    operations: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    seed: int = 42
 
 
 class EntanglingAttackRequest(BaseModel):
@@ -249,3 +258,17 @@ def advanced_transcript_create(payload: AuthenticatedPacketRequest):
 @app.post("/api/advanced/transcript/verify")
 def advanced_transcript_verify(payload: TranscriptVerifyRequest):
     return verify_packet_once(payload.key, payload.expected_session_id, payload.packet)
+
+
+@app.post("/api/simulator/density/run")
+def density_simulator_run(payload: DensityCircuitRequest):
+    try:
+        return run_density_circuit(
+            n_qubits=payload.n_qubits,
+            initial_bits=payload.initial_bits,
+            initial_labels=payload.initial_labels,
+            operations=payload.operations,
+            seed=payload.seed,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
