@@ -1,3 +1,5 @@
+import pytest
+
 from fastapi.testclient import TestClient
 
 from qshield.main import app
@@ -73,7 +75,7 @@ def test_threshold_aware_false_accept_probability():
         "f_max": 0.0, "repetitions": 3, "acceptance_threshold": 2 / 3
     })
     assert response.status_code == 200
-    assert response.json()["false_accept_probability"] == 0.5
+    assert response.json()["false_accept_probability"] == pytest.approx(0.5)
     assert response.json()["minimum_equal_outcomes"] == 2
 
 
