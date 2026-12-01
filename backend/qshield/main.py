@@ -7,6 +7,11 @@ from pydantic import BaseModel, Field
 
 from .attacks import ATTACKS, run_attack
 from .protocol import PROTOCOL_ATTACKS, run_protocol
+from .qds_protocol import (
+    ATTACK_STAGES as QDS_ATTACK_STAGES,
+    SUPPORTED_ATTACKS as QDS_ATTACKS,
+    run_teleportation_qds,
+)
 from .statistics import binomial_acceptance_probability
 from .adversarial import collective_shared_ancilla_attack, create_authenticated_packet, entangling_ancilla_attack, TranscriptSessionStore
 from .density_simulator import run_density_circuit
@@ -138,6 +143,15 @@ class ProtocolRequest(BaseModel):
     measurement_basis: str = "Z"
     verification_repetitions: int = Field(default=128, ge=1, le=10000)
     acceptance_threshold: float = Field(default=0.90, gt=0.5, le=1)
+
+
+class QDSProtocolRequest(BaseModel):
+    state: str = "Y+"
+    security_parameter: int = Field(default=4, ge=1, le=16)
+    seed: int = 20261201
+    attack: str = "none"
+    attack_stage: str = "alice_to_bob"
+    measurement_basis: str = "Z"
 
 
 @app.get("/api/health")
@@ -285,6 +299,34 @@ class Phase15ThreatIntelligenceRequest(BaseModel):
 def phase15_threat_intelligence(payload: Phase15ThreatIntelligenceRequest):
     try:
         return run_threat_intelligence(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/qds/info")
+def qds_info():
+    return {
+        "protocol": "xu-xue-zou-zhang-2026-teleportation-qotp-aqs-logical-model",
+        "reference": "Xu, Xue, Zou & Zhang, Entropy 2026, 28(9), 1030; DOI:10.3390/e28091030",
+        "security_parameter_range": [1, 16],
+        "attacks": list(QDS_ATTACKS),
+        "attack_stages": list(QDS_ATTACK_STAGES),
+        "key_provisioning": "idealized fresh seeded keys; QKD is not implemented",
+        "classical_channel": "authenticated channel is an assumption, not implemented",
+        "verification": "lambda one-shot swap tests at Trent and lambda one-shot swap tests at Bob; all must pass",
+        "limitations": [
+            "known classical description of a pure single-qubit message only",
+            "ideal Bell pairs and teleportation; no physical quantum hardware",
+            "swap tests sampled from the ideal fidelity probability",
+            "research simulation only; not production cryptography or a formal security proof",
+        ],
+    }
+
+
+@app.post("/api/qds/run")
+def qds_run(payload: QDSProtocolRequest):
+    try:
+        return run_teleportation_qds(**payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
