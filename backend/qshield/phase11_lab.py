@@ -44,7 +44,7 @@ def _insert_attack(
     attack_ops: list[dict[str, Any]]
     if attack_type == "entangling_probe":
         attack_ops = [
-            {"type": "gate", "name": "h", "targets": [ancilla]},
+            {"type": "gate", "name": "ry", "targets": [ancilla], "params": {"theta": float(strength) * np.pi}},
             {"type": "gate", "name": "cnot", "targets": [target, ancilla]},
         ]
     elif attack_type in {"bit_flip", "phase_flip", "depolarizing", "amplitude_damping", "phase_damping"}:
