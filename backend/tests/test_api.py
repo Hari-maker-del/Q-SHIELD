@@ -1,0 +1,45 @@
+from fastapi.testclient import TestClient
+
+from qshield.main import app
+
+client = TestClient(app)
+
+
+def test_health():
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+def test_teleport_endpoint():
+    response = client.post("/api/teleport", json={"state": "Y+", "seed": 12})
+    assert response.status_code == 200
+    assert response.json()["fidelity"] > 0.999999
+
+
+def test_attack_endpoint():
+    response = client.post("/api/attack", json={
+        "attack": "intercept_resend", "state": "Y+",
+        "trials": 100, "strength": 0.5, "seed": 9
+    })
+    assert response.status_code == 200
+    assert 0 <= response.json()["detection_rate"] <= 1
+
+
+def test_invalid_attack_returns_400():
+    response = client.post("/api/attack", json={"attack": "made_up"})
+    assert response.status_code == 400
+
+
+def test_attack_catalog():
+    response = client.get("/api/attacks")
+    assert response.status_code == 200
+    assert "amplitude_damping" in response.json()["attacks"]
+
+
+def test_qotp_roundtrip_endpoint():
+    response = client.post("/api/qotp/roundtrip", json={
+        "state": "X+", "key": [1, 0, 1, 1]
+    })
+    assert response.status_code == 200
+    assert response.json()["status"] == "PASS"
