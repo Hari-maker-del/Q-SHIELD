@@ -1,4 +1,6 @@
 """FastAPI interface for Q-SHIELD experiments."""
+from typing import Any
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -6,6 +8,7 @@ from pydantic import BaseModel, Field
 from .attacks import ATTACKS, run_attack
 from .protocol import PROTOCOL_ATTACKS, run_protocol
 from .statistics import binomial_acceptance_probability
+from .adversarial import collective_shared_ancilla_attack, create_authenticated_packet, entangling_ancilla_attack, verify_packet_once
 from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
@@ -55,6 +58,29 @@ class AcceptanceProbabilityRequest(BaseModel):
     f_max: float = Field(ge=0, le=1)
     repetitions: int = Field(ge=1, le=10000)
     acceptance_threshold: float = Field(default=0.90, gt=0.5, le=1)
+
+
+class EntanglingAttackRequest(BaseModel):
+    state: str = "X+"
+    seed: int = 7
+
+
+class CollectiveAttackRequest(BaseModel):
+    first_state: str = "X+"
+    second_state: str = "Y+"
+
+
+class AuthenticatedPacketRequest(BaseModel):
+    key: str = Field(min_length=16, max_length=256)
+    session_id: str = Field(min_length=8, max_length=128)
+    sequence: int = Field(ge=0)
+    payload: dict[str, Any]
+
+
+class TranscriptVerifyRequest(BaseModel):
+    key: str = Field(min_length=16, max_length=256)
+    expected_session_id: str = Field(min_length=8, max_length=128)
+    packet: dict[str, Any]
 
 
 class ProtocolRequest(BaseModel):
@@ -192,3 +218,34 @@ def security_false_accept_probability(payload: AcceptanceProbabilityRequest):
         }
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/advanced/entangling-attack")
+def advanced_entangling_attack(payload: EntanglingAttackRequest):
+    try:
+        return entangling_ancilla_attack(payload.state, payload.seed)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/advanced/collective-attack")
+def advanced_collective_attack(payload: CollectiveAttackRequest):
+    try:
+        return collective_shared_ancilla_attack(payload.first_state, payload.second_state)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/advanced/transcript/create")
+def advanced_transcript_create(payload: AuthenticatedPacketRequest):
+    try:
+        return create_authenticated_packet(
+            payload.key, payload.session_id, payload.sequence, payload.payload
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/advanced/transcript/verify")
+def advanced_transcript_verify(payload: TranscriptVerifyRequest):
+    return verify_packet_once(payload.key, payload.expected_session_id, payload.packet)
