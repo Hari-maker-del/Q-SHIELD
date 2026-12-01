@@ -125,15 +125,15 @@ def run_intelligence_fusion(
         static = _measure(attack, static_threshold, policy_holdout_seeds,
                           states=states, measurement_bases=measurement_bases,
                           stages=stages, runs_per_scenario=runs_per_scenario,
-                          verification_repetitions=verification_repetitions)
+                          verification_repetitions=verification_repetitions,\n                          false_accept_cost=false_accept_cost)
         adaptive = _measure(attack, adaptive_thresholds[attack], policy_holdout_seeds,
                             states=states, measurement_bases=measurement_bases,
                             stages=stages, runs_per_scenario=runs_per_scenario,
-                            verification_repetitions=verification_repetitions)
+                            verification_repetitions=verification_repetitions,\n                            false_accept_cost=false_accept_cost)
         fused = _measure(attack, selected, policy_holdout_seeds,
                          states=states, measurement_bases=measurement_bases,
                          stages=stages, runs_per_scenario=runs_per_scenario,
-                         verification_repetitions=verification_repetitions)
+                         verification_repetitions=verification_repetitions,\n                         false_accept_cost=false_accept_cost)
         static_rows.append(static); adaptive_rows.append(adaptive); fused_rows.append(fused)
         by_family.append({
             "attack_family": attack, "classifier_precision_proxy": confidence,
