@@ -88,7 +88,7 @@ def generate_report(output_dir: Path, seed: int = 20261211) -> dict:
     ]
     for item in results:
         lines.append(
-            f"| {item['attack_type']} | {item['attack_strength']:.3f} | "
+            f"| {item['attack_type']} | {'n/a' if item['attack_strength'] is None else format(item['attack_strength'], '.3f')} | "
             f"{item['mean_fidelity']:.6f} | {item['mean_trace_distance']:.6f} | "
             f"{item['mean_signal_purity']:.6f} | "
             f"{item['mean_signal_probe_mutual_information_bits']:.6f} | "
