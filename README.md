@@ -4,147 +4,136 @@
 
 Q-SHIELD is a software-based research prototype for exploring quantum-state verification, teleportation-based protocol components, and adversarial testing scenarios relevant to quantum digital-signature security.
 
-It is designed as an interactive web application backed by a Python simulation engine. The current repository contains the backend quantum core, a Monte Carlo attack engine, FastAPI endpoints, automated tests, and a CI workflow. The React frontend and full arbitrated-signature workflow are later milestones.
+> **Research prototype only.** It is not a production cryptographic system, does not implement a physical quantum communication network, and does not establish unconditional security. Simulation results are not a formal security proof.
 
-> **Research prototype only.** Q-SHIELD is not a production cryptographic system, does not implement a physical quantum communication network, and does not establish unconditional security. Simulation results are not a formal security proof.
+## Architecture
 
-## Objectives
-
-1. Build a transparent, testable quantum state-vector simulation core.
-2. Model selected components of an arbitrated quantum-signature workflow.
-3. Run controlled experiments for forgery, replay, impersonation, and channel disturbance.
-4. Report detection statistics, false-positive rates, confidence intervals, and experiment parameters.
-5. Provide a web interface for configuring and inspecting experiments.
-6. Make assumptions, limitations, and reproducibility information explicit.
-
-## Technology stack
-
-| Layer | Technology |
-|---|---|
-| Frontend | React, TypeScript, Vite (planned) |
-| Backend API | Python, FastAPI, Pydantic |
-| Quantum simulation | NumPy state-vector simulator |
-| Visualization | Plotly (planned) |
-| Testing | pytest |
-| CI | GitHub Actions |
-| Initial storage | SQLite (planned) |
-
-## Repository structure
+- **Frontend:** React, TypeScript, Vite
+- **Backend:** Python, FastAPI, Pydantic
+- **Quantum simulation:** NumPy single-qubit state-vector model
+- **Testing:** pytest and GitHub Actions
+- **Visualization:** Native responsive dashboard metrics and charts
 
 ```text
 Q-SHIELD/
-├── .github/
-│   └── workflows/
-│       └── backend-tests.yml
+├── .github/workflows/
+│   ├── backend-tests.yml
+│   └── frontend-build.yml
 ├── backend/
 │   ├── qshield/
-│   │   ├── __init__.py
 │   │   ├── quantum_core.py
 │   │   ├── attacks.py
 │   │   └── main.py
 │   ├── tests/
-│   │   ├── test_quantum_core.py
-│   │   ├── test_attacks.py
-│   │   └── test_api.py
-│   ├── requirements.txt
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx
+│   │   ├── main.tsx
+│   │   ├── styles.css
+│   │   └── vite-env.d.ts
+│   ├── package.json
 │   └── README.md
 ├── docs/
 │   └── attack-models.md
-├── .gitignore
 └── README.md
 ```
 
-## Current implementation
+## Implemented capabilities
 
-| Component | Status |
-|---|---|
-| Normalized single-qubit state representation | Implemented |
-| Six Pauli eigenstates for test coverage | Implemented |
-| Four Bell states and orthogonality checks | Implemented |
-| Ideal single-qubit teleportation simulation | Implemented |
-| Fidelity calculation | Implemented |
-| Enhanced QOTP demonstration transform and inverse | Implemented |
-| Ideal swap-test probability and false-accept bound | Implemented |
-| Monte Carlo attack engine | Implemented |
-| Bit-flip, phase-flip, depolarizing channel models | Implemented |
-| Amplitude-damping model | Implemented |
-| Intercept-and-resend and random-state forgery models | Implemented |
-| Replay and impersonation guard demonstrations | Implemented |
-| Conditional detection and false-positive metrics | Implemented |
-| Wilson 95% confidence intervals | Implemented |
-| FastAPI endpoints | Implemented |
-| Backend test suite | Added; CI validation pending |
-| React dashboard | Planned |
-| Full Alice–Bob–Trent signature workflow | Planned |
-| Formal security analysis | Planned |
+### Quantum core
+- Normalized single-qubit states and six Pauli eigenstates.
+- Four Bell states and orthogonality checks.
+- Ideal single-qubit teleportation simulation.
+- Pure-state fidelity calculation.
+- Enhanced QOTP demonstration transform and inverse.
+- Ideal swap-test probability and model-specific false-acceptance bound.
 
-The six Pauli eigenstates are a test-state library. Their inclusion does **not** mean an existing protocol's security proof automatically applies to all six states.
+### Adversarial engine
+Eight attack scenarios:
+1. Bit flip (Pauli X)
+2. Phase flip (Pauli Z)
+3. Depolarizing channel (random Pauli)
+4. Amplitude damping (sampled Kraus outcome)
+5. Intercept and resend (projective measurement in X/Y/Z)
+6. Forgery (random pure-state substitution)
+7. Replay (abstract session-freshness guard)
+8. Impersonation (abstract signer-identity guard)
 
-## Attack simulator
+Metrics include conditional detection rate, undetected attacks, false-positive rate, mean state fidelity, Wilson 95% confidence intervals, and reproducible random seeds.
 
-The initial simulator supports:
+Replay and impersonation currently use abstract guard demonstrations. They do not implement a real nonce protocol, identity provider, or cryptographic authentication mechanism.
 
-- **Bit flip:** Pauli X operation.
-- **Phase flip:** Pauli Z operation.
-- **Depolarizing:** random non-identity Pauli operation.
-- **Amplitude damping:** sampled single-qubit Kraus outcome.
-- **Intercept and resend:** measurement in a configurable X, Y, or Z basis followed by state preparation.
-- **Forgery:** random pure-state substitution.
-- **Replay:** abstract session-freshness guard.
-- **Impersonation:** abstract signer-identity guard.
-
-For state/channel attacks, verification samples repeated ideal swap-test outcomes against the known reference state:
-
-`P(ancilla = 0) = (1 + F) / 2`
-
-The verifier accepts when the fraction of equal outcomes reaches the configured threshold. The API reports detection rate conditional on attack-applied trials and false-positive rate on non-attacked trials separately, with Wilson 95% confidence intervals.
-
-Replay and impersonation are currently abstract guard demonstrations. They do not implement a real nonce protocol, identity provider, or cryptographic authentication mechanism. Full details are in [docs/attack-models.md](docs/attack-models.md).
-
-## API endpoints
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/api/health` | Service health |
-| GET | `/api/states` | Available test states |
-| GET | `/api/attacks` | Available attack models |
-| GET | `/api/bell-states` | Bell-state vectors |
-| POST | `/api/teleport` | Run ideal teleportation |
-| POST | `/api/attack` | Run adversarial experiment |
-| POST | `/api/qotp/roundtrip` | Validate QOTP demonstration round trip |
-| POST | `/api/security/false-accept-bound` | Calculate the model-specific bound |
+### Web dashboard
+- Attack configuration with attack probability, test state, basis, trial count, repetitions, acceptance threshold, and random seed.
+- Detection and false-positive metrics with confidence interval.
+- Teleportation experiment panel.
+- QOTP encryption/decryption round-trip panel.
+- False-acceptance bound calculator.
+- Recent experiment history for the current browser session.
+- Responsive dark research-lab interface.
+- API health indicator and error handling.
 
 ## Run locally
 
-Python 3.12 is recommended.
+Use two terminals.
+
+**Terminal 1 — Backend**
 
 ```bash
-git clone https://github.com/Hari-maker-del/Q-SHIELD.git
-cd Q-SHIELD/backend
-
+cd backend
 python -m venv .venv
 
 # Windows PowerShell
 .venv\\Scripts\\Activate.ps1
 
-# macOS / Linux
+# macOS/Linux
 source .venv/bin/activate
 
 python -m pip install -r requirements.txt
 python -m uvicorn qshield.main:app --reload
 ```
 
-Open the interactive API documentation at http://127.0.0.1:8000/docs.
+API documentation: http://127.0.0.1:8000/docs
 
-Run tests from the `backend` directory:
+**Terminal 2 — Frontend**
 
 ```bash
-python -m pytest -q
+cd frontend
+npm install
+
+# Optional: configure API URL
+# Copy .env.example to .env and edit VITE_API_URL if needed.
+
+npm run dev
 ```
 
-## Mathematical foundations
+Open http://localhost:5173.
 
-For normalized pure states `|ψ⟩` and `|φ⟩`, fidelity is:
+**Production frontend build**
+
+```bash
+cd frontend
+npm run build
+npm run preview
+```
+
+## API reference
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Service health |
+| GET | `/api/states` | Available test states |
+| GET | `/api/attacks` | Attack catalogue |
+| GET | `/api/bell-states` | Bell-state vectors |
+| POST | `/api/teleport` | Ideal teleportation |
+| POST | `/api/attack` | Adversarial experiment |
+| POST | `/api/qotp/roundtrip` | QOTP demonstration round trip |
+| POST | `/api/security/false-accept-bound` | Statistical bound calculation |
+
+## Mathematical model
+
+For normalized pure states `|ψ⟩` and `|φ⟩`:
 
 `F(ψ,φ) = |⟨ψ|φ⟩|²`
 
@@ -152,22 +141,21 @@ For an ideal swap test:
 
 `P(equal) = (1 + F) / 2`
 
-Under the specific repeated-independent-test assumptions used by the reference model, a commonly used false-acceptance upper bound is:
+Under the repeated-independent-test assumptions of the reference model:
 
 `P(false accept) ≤ ((1 + F_max) / 2)^λ`
 
-This is not a universal security guarantee. Its applicability depends on the protocol, threat model, state assumptions, and independence conditions.
+This is not a universal security guarantee. Applicability depends on protocol details, state assumptions, adversary capabilities, and independence conditions.
 
-## Research assumptions and limitations
+## Assumptions and limitations
 
-- The first implementation is an idealized single-qubit simulator.
-- It does not model a physical quantum channel or actual QKD.
-- It does not provide hardware-backed randomness or secure key distribution.
-- It does not establish security against all possible adversaries.
-- Trusted-arbitrator, authenticated-channel, key freshness, and key-management assumptions must be explicit in each protocol experiment.
-- State-vector simulation scales exponentially with qubit count.
-- The current swap-test model samples ideal outcomes; it does not execute a multi-qubit swap-test circuit with device noise.
+- Idealized single-qubit simulator; no physical quantum hardware or channel.
+- No real QKD or hardware-backed key generation.
+- No production key management or authentication.
 - Replay and impersonation checks are placeholders for future protocol integration.
+- The swap-test engine samples ideal outcomes from the pure-state formula; it does not execute a noisy multi-qubit swap-test circuit.
+- The simulator does not prove unforgeability, non-repudiation, or unconditional security.
+- State-vector simulation scales exponentially with qubit count.
 - Formal security claims require separate rigorous proof and independent review.
 
 ## Roadmap
@@ -175,18 +163,10 @@ This is not a universal security guarantee. Its applicability depends on the pro
 - [x] Phase 1 — Research baseline and protocol assumptions
 - [x] Phase 2 — Initial quantum simulation core
 - [x] Phase 3 — Initial adversarial attack engine and API
-- [ ] Phase 4 — React web application and experiment visualization
-- [ ] Phase 5 — End-to-end arbitrated signature workflow
-- [ ] Phase 6 — Validation, reproducibility, documentation, and demonstration
-
-## Contributing
-
-Contributions should include a clear experiment description, explicit assumptions and threat-model scope, tests for mathematical behavior and edge cases, and reproducible seeds and parameters where applicable. Avoid unsupported claims of cryptographic security.
+- [x] Phase 4 — React dashboard and API integration (initial implementation)
+- [ ] Phase 5 — End-to-end Alice–Bob–Trent signature workflow
+- [ ] Phase 6 — Validation, reproducibility, formal analysis, and demonstration
 
 ## License
 
-A license has not yet been selected. Until a license is added, all rights are reserved by the repository owner. Please do not assume the code is available for reuse under an open-source license.
-
-## Research references
-
-The project is informed by published work on arbitrated quantum signatures, quantum teleportation, quantum-state comparison, and quantum cryptographic protocol analysis. Exact protocol attributions and papers should be recorded in `docs/references.md` as the protocol implementation progresses.
+A license has not yet been selected. Until one is added, all rights are reserved by the repository owner. Do not assume the code is available for reuse under an open-source license.
