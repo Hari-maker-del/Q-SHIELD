@@ -115,3 +115,34 @@ def test_phase8_transcript_create_and_verify_endpoints():
     })
     assert verified.status_code == 200
     assert verified.json()["accepted"] is True
+
+
+def test_phase9_density_simulator_bell_state_endpoint():
+    response = client.post("/api/simulator/density/run", json={
+        "n_qubits": 2,
+        "initial_bits": [0, 0],
+        "operations": [
+            {"type": "gate", "name": "h", "targets": [0]},
+            {"type": "gate", "name": "cnot", "targets": [0, 1]}
+        ]
+    })
+    assert response.status_code == 200
+    assert response.json()["purity"] == pytest.approx(1.0)
+    assert response.json()["von_neumann_entropy_bits"] == pytest.approx(0.0)
+
+
+def test_phase9_density_simulator_channel_endpoint():
+    response = client.post("/api/simulator/density/run", json={
+        "n_qubits": 1,
+        "initial_bits": [1],
+        "operations": [{"type": "channel", "name": "amplitude_damping", "targets": [0], "probability": 1.0}]
+    })
+    assert response.status_code == 200
+    assert response.json()["measurement_probabilities"] == pytest.approx([1.0, 0.0])
+
+
+def test_phase9_density_simulator_rejects_invalid_operation():
+    response = client.post("/api/simulator/density/run", json={
+        "n_qubits": 1, "operations": [{"type": "gate", "name": "unknown", "targets": [0]}]
+    })
+    assert response.status_code == 400
