@@ -176,6 +176,11 @@ This is not a universal security guarantee. Applicability depends on protocol de
 - [x] Phase 8 — Bounded entangling/collective-ancilla experiments and authenticated transcript demonstration
 - [x] Phase 9 — Bounded multi-qubit density-matrix simulator, CPTP noise channels, measurement and entropy
 - [x] Phase 10 — Interactive circuit workbench with gate palette, noise injection, probability bars and density-matrix heatmap\n- [x] Phase 11 — Adversarial circuit comparison, entangling probe, noise/rotation injection, state metrics and reproducible reports
+- [x] Phase 12 — End-to-end protocol FAR/FRR security evaluation
+- [x] Phase 13 — Threshold optimization and robustness analysis
+- [x] Phase 14 — Held-out red-team / blue-team adaptive threshold policies
+- [x] Phase 15 — Behavioral threat classification and withheld-family novelty detection
+- [x] Phase 16 — Threat-intelligence fusion and confidence-aware defense comparison
 - [ ] Independent formal security analysis and physical/noisy hardware validation
 
 ## License
@@ -229,3 +234,15 @@ Phase 15 builds a transparent nearest-centroid classifier from aggregate protoco
 - CI artifact: `q-shield-phase15-threat-intelligence`
 
 This is a controlled novelty-detection experiment on the idealized simulator, not a general zero-day detector or production intrusion-detection system. Attack labels are training targets, never input features.
+
+
+## Phase 16 — Threat Intelligence Fusion & Confidence-Aware Defense
+
+Phase 16 fuses Phase 15's held-out behavioral classification with Phase 14's learned verification thresholds. It compares a global static threshold, attack-family adaptive thresholds, and a confidence-gated intelligence-guided policy on the same held-out policy seeds. A class-level precision proxy above the configured confidence floor selects the family threshold; otherwise the policy falls back to the global threshold.
+
+- API: `POST /api/evaluation/phase16`
+- Report: `python -m qshield.phase16_report --output-dir ../phase16-report --seed 20261601`
+- Documentation: [Phase 16 intelligence fusion](docs/phase16-intelligence-fusion.md)
+- CI artifact: `q-shield-phase16-intelligence-fusion`
+
+The precision value is a class-level reliability proxy, not calibrated per-event confidence. The experiment is not autonomous production defense, arbitrary zero-day detection, or a formal security guarantee.
