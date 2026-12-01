@@ -326,7 +326,14 @@ def qds_info():
 @app.post("/api/qds/run")
 def qds_run(payload: QDSProtocolRequest):
     try:
-        return run_teleportation_qds(**payload.model_dump())
+        return run_teleportation_qds(
+            state_label=payload.state,
+            security_parameter=payload.security_parameter,
+            seed=payload.seed,
+            attack=payload.attack,
+            attack_stage=payload.attack_stage,
+            measurement_basis=payload.measurement_basis,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
