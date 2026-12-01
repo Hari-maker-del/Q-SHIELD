@@ -188,3 +188,22 @@ def test_phase12_security_evaluation_endpoint():
 def test_phase12_invalid_configuration_returns_400():
     response = client.post("/api/evaluation/phase12", json={"states": ["invalid"]})
     assert response.status_code == 400
+
+
+def test_phase13_threshold_optimization_endpoint():
+    response = client.post("/api/evaluation/phase13", json={
+        "thresholds": [0.7, 0.9], "seeds": [11, 12],
+        "states": ["X+"], "measurement_bases": ["X"],
+        "attacks": ["bit_flip", "replay"], "stages": ["alice_to_bob"],
+        "runs_per_scenario": 2, "verification_repetitions": 16
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["phase"] == 13
+    assert len(body["threshold_results"]) == 2
+    assert body["recommended_threshold"]["threshold"] in [0.7, 0.9]
+
+
+def test_phase13_invalid_thresholds_return_400():
+    response = client.post("/api/evaluation/phase13", json={"thresholds": [0.5, 0.9]})
+    assert response.status_code == 400
