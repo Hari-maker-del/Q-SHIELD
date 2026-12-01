@@ -16,6 +16,8 @@ type AttackResult = {
 };
 type TeleportResult = {measurement:number[];correction:string;fidelity:number};
 type HistoryItem = {id:number;attack:string;detection:number;fp:number;time:string};
+type CircuitOp = {type:"gate"|"channel"|"measure";name:string;targets:number[];probability?:number;params?:{theta:number}};
+type CircuitResult = {n_qubits:number;density_matrix:number[][][];measurement_probabilities:number[];purity:number;von_neumann_entropy_bits:number;trace:number;events:{index:number;type:string;name?:string;targets:number[];outcome?:number;probability?:number}[];limitations:string[]};
 type ProtocolResult = {
   status:string;accepted:boolean;attack:string;attack_stage:string;attack_applied:boolean;
   rejection_stage:string|null;trent_verification:{accepted:boolean;state_fidelity:number;equal_fraction:number;equal_count:number;repetitions:number}|null;
@@ -40,6 +42,9 @@ export default function App() {
   const [protocolAttack,setProtocolAttack]=useState("none"),[protocolStage,setProtocolStage]=useState("alice_to_bob");
   const [protocolProbability,setProtocolProbability]=useState(1),[protocolResult,setProtocolResult]=useState<ProtocolResult|null>(null),[protocolLoading,setProtocolLoading]=useState(false);
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
+  const [circuitQubits,setCircuitQubits]=useState(2),[circuitOps,setCircuitOps]=useState<CircuitOp[]>([]);
+  const [gateTarget,setGateTarget]=useState(0),[channelProbability,setChannelProbability]=useState(.15);
+  const [circuitResult,setCircuitResult]=useState<CircuitResult|null>(null),[circuitLoading,setCircuitLoading]=useState(false);
   const chosen=useMemo(()=>ATTACKS.find(x=>x[0]===attack),[attack]);
 
   const health=useCallback(async()=>{
@@ -89,7 +94,22 @@ export default function App() {
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["protocol","Signature protocol","04"],["security","Security bounds","05"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["protocol","Signature protocol","05"],["security","Security bounds","06"]];
+
+  function addGate(name:string, targets:number[]) {
+    setCircuitOps(ops=>[...ops,{type:"gate",name,targets}]);setCircuitResult(null);
+  }
+  function addNoise(name:string) {
+    setCircuitOps(ops=>[...ops,{type:"channel",name,targets:[gateTarget],probability:channelProbability}]);setCircuitResult(null);
+  }
+  async function runCircuit() {
+    setCircuitLoading(true);setError("");
+    try {
+      const d=await request("/api/simulator/density/run",{n_qubits:circuitQubits,initial_bits:Array(circuitQubits).fill(0),operations:circuitOps,seed}) as CircuitResult;
+      setCircuitResult(d);
+    } catch(err) {setError(err instanceof Error?err.message:"Circuit simulation failed");}
+    finally {setCircuitLoading(false);}
+  }
 
   return <div className="shell">
     <aside className="sidebar">
@@ -144,7 +164,42 @@ export default function App() {
         </div>
       </section>
 
-      <section id="protocol" className="section">
+
+      <section id="circuit" className="section">
+        <div className="section-head"><div><small>04 / MULTI-QUBIT SIMULATION</small><h2>Quantum circuit laboratory</h2></div><label>DENSITY-MATRIX ENGINE · PHASE 9</label></div>
+        <div className="circuit-layout">
+          <div className="panel tool">
+            <div className="panel-head"><div><small>CIRCUIT DESIGNER</small><h3>Build an experiment</h3></div><span className="glyph">⌁</span></div>
+            <label>REGISTER SIZE</label>
+            <select value={circuitQubits} onChange={e=>{setCircuitQubits(+e.target.value);setCircuitOps([]);setCircuitResult(null);setGateTarget(0);}}><option value={1}>1 qubit</option><option value={2}>2 qubits</option><option value={3}>3 qubits</option><option value={4}>4 qubits</option></select>
+            <label>GATE TARGET</label>
+            <select value={gateTarget} onChange={e=>setGateTarget(+e.target.value)}>{Array.from({length:circuitQubits},(_,i)=><option key={i} value={i}>Qubit {i}</option>)}</select>
+            <div className="gate-palette">{["h","x","y","z","rx","ry","rz"].map(g=><button type="button" key={g} onClick={()=>addGate(g,[gateTarget])}>{g.toUpperCase()}</button>)}</div>
+            <label>TWO-QUBIT GATES · TARGETS Q0 AND Q1</label>
+            <div className="gate-palette">{["cnot","cz","swap"].map(g=><button type="button" key={g} disabled={circuitQubits<2} onClick={()=>addGate(g,[0,1])}>{g.toUpperCase()}</button>)}</div>
+            <label>ADD NOISE · TARGET QUBIT {gateTarget}</label>
+            <select onChange={e=>{if(e.target.value)addNoise(e.target.value);e.target.value="";}} defaultValue=""><option value="" disabled>Add noise channel…</option><option value="bit_flip">Bit flip</option><option value="phase_flip">Phase flip</option><option value="depolarizing">Depolarizing</option><option value="amplitude_damping">Amplitude damping</option><option value="phase_damping">Phase damping</option></select>
+            <div className="range-head"><label>NOISE PROBABILITY</label><b>{pct(channelProbability)}</b></div>
+            <input className="range" type="range" min="0" max="1" step=".05" value={channelProbability} onChange={e=>setChannelProbability(+e.target.value)}/>
+            <div className="circuit-actions"><button type="button" className="secondary" onClick={()=>{setCircuitOps([]);setCircuitResult(null);}}>Clear circuit</button><button type="button" className="primary" disabled={!online||circuitLoading} onClick={runCircuit}>{circuitLoading?"Simulating…":"Run circuit ↗"}</button></div>
+          </div>
+          <div className="panel circuit-view">
+            <div className="panel-head"><div><small>LIVE CIRCUIT CANVAS</small><h3>{circuitQubits}-qubit register</h3></div><span className="chip">{circuitOps.length} OPERATIONS</span></div>
+            <div className="circuit-wires">{Array.from({length:circuitQubits},(_,q)=><div className="wire-row" key={q}><b>q{q}</b><div className="wire-line"><span>|0⟩</span>{circuitOps.map((op,i)=>op.targets.includes(q)?<i className={op.type==="channel"?"noise-gate":"gate-block"} key={i}>{op.type==="channel"?"∿":op.name.toUpperCase()}</i>:<i className="wire-empty" key={i}/>)}<span className="wire-end">→</span></div></div>)}</div>
+            <div className="operation-list"><small>OPERATION SEQUENCE</small>{circuitOps.length?circuitOps.map((op,i)=><div className="operation-row" key={i}><span>{String(i+1).padStart(2,"0")}</span><b>{op.type==="channel"?"NOISE · ":""}{op.name.toUpperCase()}</b><small>q{op.targets.join(", q")}{op.probability!==undefined?" · p="+op.probability:""}</small><button type="button" aria-label={"Remove operation "+(i+1)} onClick={()=>{setCircuitOps(items=>items.filter((_,j)=>j!==i));setCircuitResult(null);}}>×</button></div>):<p className="empty-inline">Choose gates from the palette to construct your circuit.</p>}</div>
+          </div>
+        </div>
+        {circuitResult&&<div className="panel circuit-output">
+          <div className="panel-head"><div><small>SIMULATION OUTPUT</small><h3>Density matrix and state metrics</h3></div><span className="chip">TRACE {circuitResult.trace.toFixed(4)}</span></div>
+          <div className="circuit-metrics"><div><small>PURITY</small><b>{circuitResult.purity.toFixed(6)}</b></div><div><small>VON NEUMANN ENTROPY</small><b>{circuitResult.von_neumann_entropy_bits.toFixed(5)} bits</b></div><div><small>DIMENSION</small><b>{circuitResult.n_qubits} qubits · {2**circuitResult.n_qubits}×{2**circuitResult.n_qubits}</b></div></div>
+          <label>COMPUTATIONAL-BASIS PROBABILITIES</label>
+          <div className="probability-grid">{circuitResult.measurement_probabilities.map((p,i)=><div key={i}><span>|{i.toString(2).padStart(circuitQubits,"0")}⟩</span><i><b style={{width:pct(p)}}/></i><strong>{pct(p)}</strong></div>)}</div>
+          <label>DENSITY MATRIX · MAGNITUDE</label>
+          <div className="matrix-grid" style={{gridTemplateColumns:"repeat("+circuitResult.density_matrix.length+", minmax(0,1fr))"}}>{circuitResult.density_matrix.flatMap((row,i)=>row.map((cell,j)=>{const mag=Math.hypot(cell[0],cell[1]);return <div key={i+"-"+j} title={"ρ["+i+","+j+"] = "+cell[0].toFixed(4)+(cell[1]>=0?"+":"")+cell[1].toFixed(4)+"i"} style={{background:"rgba(98,216,209,"+(Math.min(1,mag)*.8+.06)+")"}}>{mag.toFixed(2)}</div>}))}</div>
+          <div className="notice"><b>MODEL LIMITATIONS</b><span>{circuitResult.limitations.join(" ")}</span></div>
+        </div>}
+      </section>
+\n      <section id="protocol" className="section">
         <div className="section-head"><div><small>04 / END-TO-END WORKFLOW</small><h2>Alice · Bob · Trent protocol</h2></div><label>ARBITRATED SIGNATURE DEMO</label></div>
         <div className="tools-grid">
           <form className="panel tool" onSubmit={runProtocol}>
