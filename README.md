@@ -255,3 +255,12 @@ across requests handled by the same running API process. Its in-memory session
 state expires after 30 minutes of inactivity and is not durable or distributed.
 Production replay protection requires atomic shared persistence and production
 key management. See [Phase 8 documentation](docs/phase8-advanced-adversarial-simulation.md).
+
+
+## Teleportation-based arbitrated QDS simulator (Phase B)
+
+The dedicated `/api/qds/run` workflow models a published teleportation-QOTP arbitrated quantum-signature construction by Xu et al. (Entropy 2026, 28(9), 1030; [DOI](https://doi.org/10.3390/e28091030)). It simulates the logical Alice → Bob → Trent → Bob flow, strengthened-QOTP protected teleportation metadata, and one swap-test shot for each of the `lambda` physical copy pairs at each verifier.
+
+This is a separate research protocol module; the earlier `/api/protocol/run` endpoint remains the original simplified demonstration for backward compatibility. See [docs/phase-b-teleportation-qds.md](docs/phase-b-teleportation-qds.md) for the algorithm, resource accounting, API example, and assumptions.
+
+**Security and deployment limits:** this simulator does not implement QKD, physical Bell-pair distribution, authenticated classical channels, or hardware noise. Seeded random keys model ideal fresh pre-shared keys. The paper's overall signature analysis assumes a trusted non-colluding Trent and authenticated classical channels; this code does not prove those assumptions or the formal security games. Do not describe the implementation as production cryptography or an unconditional-security proof.
