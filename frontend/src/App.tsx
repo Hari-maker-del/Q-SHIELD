@@ -138,7 +138,8 @@ export default function App() {
     } catch(err) {setError(err instanceof Error?err.message:"Phase 11 experiment failed");}
     finally {setPhase11Loading(false);}
   }
-\n  return <div className="shell">
+
+  return <div className="shell">
     <aside className="sidebar">
       <a className="brand" href="#overview"><span className="brand-icon">Q</span><span><b>Q-SHIELD</b><small>QUANTUM SECURITY LAB</small></span></a>
       <div className="side-label">WORKSPACE</div>
@@ -201,7 +202,9 @@ export default function App() {
             <select value={circuitQubits} onChange={e=>{setCircuitQubits(+e.target.value);setCircuitOps([]);setCircuitResult(null);setGateTarget(0);}}><option value={1}>1 qubit</option><option value={2}>2 qubits</option><option value={3}>3 qubits</option><option value={4}>4 qubits</option></select>
             <label>GATE TARGET</label>
             <select value={gateTarget} onChange={e=>setGateTarget(+e.target.value)}>{Array.from({length:circuitQubits},(_,i)=><option key={i} value={i}>Qubit {i}</option>)}</select>
-            <div className="gate-palette">{["h","x","y","z","rx","ry","rz"].map(g=><button type="button" key={g} onClick={()=>addGate(g,[gateTarget])}>{g.toUpperCase()}</button>)}</div>\n            <div className="range-head"><label>ROTATION ANGLE · RX / RY / RZ</label><b>{rotationAngle.toFixed(2)} rad</b></div><input className="range" type="range" min="-6.2832" max="6.2832" step=".1" value={rotationAngle} onChange={e=>setRotationAngle(+e.target.value)}/>\n            <button type="button" className="measure-button" onClick={addMeasurement}>＋ Add measurement on q{gateTarget}</button>
+            <div className="gate-palette">{["h","x","y","z","rx","ry","rz"].map(g=><button type="button" key={g} onClick={()=>addGate(g,[gateTarget])}>{g.toUpperCase()}</button>)}</div>
+            <div className="range-head"><label>ROTATION ANGLE · RX / RY / RZ</label><b>{rotationAngle.toFixed(2)} rad</b></div><input className="range" type="range" min="-6.2832" max="6.2832" step=".1" value={rotationAngle} onChange={e=>setRotationAngle(+e.target.value)}/>
+            <button type="button" className="measure-button" onClick={addMeasurement}>＋ Add measurement on q{gateTarget}</button>
             <label>TWO-QUBIT GATES · TARGETS Q0 AND Q1</label>
             <div className="gate-palette">{["cnot","cz","swap"].map(g=><button type="button" key={g} disabled={circuitQubits<2} onClick={()=>addGate(g,[0,1])}>{g.toUpperCase()}</button>)}</div>
             <label>ADD NOISE · TARGET QUBIT {gateTarget}</label>
@@ -226,7 +229,8 @@ export default function App() {
           <div className="notice"><b>MODEL LIMITATIONS</b><span>{circuitResult.limitations.join(" ")}</span></div>
         </div>}
       </section>
-\n
+
+
       <section id="phase11" className="section">
         <div className="section-head"><div><small>05 / ADVERSARIAL CIRCUIT ANALYSIS</small><h2>Advanced quantum attack playground</h2></div><label>IDEAL VS ATTACKED EXECUTION</label></div>
         <div className="phase11-layout">
@@ -276,7 +280,8 @@ export default function App() {
           <div className="notice"><b>MODEL LIMITATIONS</b><span>{phase11Result.limitations.join(" ")}</span></div>
         </div>}
       </section>
-\n      <section id="protocol" className="section">
+
+      <section id="protocol" className="section">
         <div className="section-head"><div><small>04 / END-TO-END WORKFLOW</small><h2>Alice · Bob · Trent protocol</h2></div><label>ARBITRATED SIGNATURE DEMO</label></div>
         <div className="tools-grid">
           <form className="panel tool" onSubmit={runProtocol}>
