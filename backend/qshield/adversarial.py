@@ -8,6 +8,8 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import threading
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -142,6 +144,67 @@ class TranscriptVerifier:
         self.next_sequence += 1
         return {"accepted": True, "reason": "authenticated_fresh_packet", "next_sequence": self.next_sequence}
 
+
+
+class TranscriptSessionStore:
+    """Process-local replay state for the transcript demo.
+
+    This store is deliberately bounded and thread-safe, but it is not durable
+    or shared across workers/instances. Use a transactional shared datastore
+    before treating this as production replay protection.
+    """
+
+    def __init__(self, ttl_seconds: int = 1800, max_sessions: int = 10000) -> None:
+        if ttl_seconds <= 0 or max_sessions <= 0:
+            raise ValueError("ttl_seconds and max_sessions must be positive.")
+        self.ttl_seconds = ttl_seconds
+        self.max_sessions = max_sessions
+        self._sessions: dict[str, tuple[TranscriptVerifier, str, float]] = {}
+        self._lock = threading.RLock()
+
+    def verify(
+        self, key: str, expected_session_id: str, packet: dict[str, Any]
+    ) -> dict[str, Any]:
+        if not key or len(key) < 16:
+            return {"accepted": False, "reason": "invalid_demo_key"}
+        if not expected_session_id or len(expected_session_id) < 8:
+            return {"accepted": False, "reason": "invalid_session"}
+        now = time.monotonic()
+        key_fingerprint = hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+        with self._lock:
+            expired = [
+                session_id
+                for session_id, (_, _, last_seen) in self._sessions.items()
+                if now - last_seen >= self.ttl_seconds
+            ]
+            for session_id in expired:
+                del self._sessions[session_id]
+
+            existing = self._sessions.get(expected_session_id)
+            if existing is None:
+                if not isinstance(packet, dict) or packet.get("sequence") != 0:
+                    return {"accepted": False, "reason": "replay_or_out_of_order"}
+                if len(self._sessions) >= self.max_sessions:
+                    return {"accepted": False, "reason": "session_capacity_exceeded"}
+                verifier = TranscriptVerifier(key, expected_session_id)
+                result = verifier.verify(packet)
+                if result["accepted"]:
+                    self._sessions[expected_session_id] = (
+                        verifier, key_fingerprint, now
+                    )
+                return result
+
+            verifier, stored_fingerprint, _ = existing
+            if not hmac.compare_digest(stored_fingerprint, key_fingerprint):
+                return {"accepted": False, "reason": "authentication_failed"}
+
+            result = verifier.verify(packet)
+            if result["accepted"]:
+                self._sessions[expected_session_id] = (
+                    verifier, stored_fingerprint, now
+                )
+            return result
 
 def verify_packet_once(key: str, expected_session_id: str, packet: dict[str, Any]) -> dict[str, Any]:
     verifier = TranscriptVerifier(key=key, expected_session_id=expected_session_id)
