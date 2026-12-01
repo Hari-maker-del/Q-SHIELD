@@ -130,9 +130,9 @@ npm run preview
 | POST | `/api/attack` | Adversarial experiment |
 | POST | `/api/qotp/roundtrip` | QOTP demonstration round trip |
 | POST | `/api/security/false-accept-bound` | All-equal theoretical bound under stated assumptions |
-| POST | `/api/security/false-accept-probability` | Exact threshold-aware binomial false-accept probability |
+| POST | `/api/security/false-accept-probability` | Exact threshold-aware binomial false-accept probability |\n| POST | `/api/advanced/circuit-experiment` | Compare ideal and attacked signal circuits with a traced-out probe ancilla |
 
-Phase 6–9 reproducible reports are generated as GitHub Actions artifacts. Phase 10 adds an interactive frontend circuit builder connected to the Phase 9 density-matrix API.
+Phase 6–9 reproducible reports and the Phase 11 adversarial circuit benchmark are generated as GitHub Actions artifacts. Phase 10 adds an interactive frontend circuit builder; Phase 11 compares ideal and attacked circuits using the density-matrix engine.
 | GET | `/api/protocol/attacks` | Protocol attack catalogue and injection stages |
 | POST | `/api/protocol/run` | End-to-end Alice–Bob–Trent protocol simulation |
 | POST | `/api/simulator/density/run` | Execute a bounded multi-qubit density-matrix circuit |
@@ -153,7 +153,7 @@ Under the repeated-independent-test assumptions of the reference model:
 
 This is not a universal security guarantee. Applicability depends on protocol details, state assumptions, adversary capabilities, and independence conditions.
 
-## End-to-end protocol simulator\n\nThe initial single-qubit arbitrated-signature demonstration models Alice preparing independent copies from a known state description, teleporting a message to Bob, Bob relaying it to Trent, Trent decrypting a QOTP-protected reference and performing a statistical comparison, and Bob performing a final comparison after Trent returns the checked state. Attacks can be injected at each transfer boundary. Replay and impersonation are abstract guard demonstrations. See [docs/protocol-workflow.md](docs/protocol-workflow.md). The validation methodology and report generation are documented in [docs/phase6-validation.md](docs/phase6-validation.md). Phase 7 research benchmarks and security-gap analysis are documented in [docs/phase7-research-evaluation.md](docs/phase7-research-evaluation.md). Phase 8 attack labs are documented in [docs/phase8-advanced-adversarial-simulation.md](docs/phase8-advanced-adversarial-simulation.md). Phase 9 density-matrix simulation is documented in [docs/phase9-density-matrix-simulator.md](docs/phase9-density-matrix-simulator.md).\n\n## Assumptions and limitations
+## End-to-end protocol simulator\n\nThe initial single-qubit arbitrated-signature demonstration models Alice preparing independent copies from a known state description, teleporting a message to Bob, Bob relaying it to Trent, Trent decrypting a QOTP-protected reference and performing a statistical comparison, and Bob performing a final comparison after Trent returns the checked state. Attacks can be injected at each transfer boundary. Replay and impersonation are abstract guard demonstrations. See [docs/protocol-workflow.md](docs/protocol-workflow.md). The validation methodology and report generation are documented in [docs/phase6-validation.md](docs/phase6-validation.md). Phase 7 research benchmarks and security-gap analysis are documented in [docs/phase7-research-evaluation.md](docs/phase7-research-evaluation.md). Phase 8 attack labs are documented in [docs/phase8-advanced-adversarial-simulation.md](docs/phase8-advanced-adversarial-simulation.md). Phase 9 density-matrix simulation is documented in [docs/phase9-density-matrix-simulator.md](docs/phase9-density-matrix-simulator.md). Phase 11 adversarial circuit experiments are documented in [docs/phase11-adversarial-circuit-lab.md](docs/phase11-adversarial-circuit-lab.md).\n\n## Assumptions and limitations
 
 - Idealized single-qubit simulator; no physical quantum hardware or channel.
 - No real QKD or hardware-backed key generation.
@@ -175,7 +175,7 @@ This is not a universal security guarantee. Applicability depends on protocol de
 - [x] Phase 7 — Analytic theory-vs-simulation benchmarks, published resource scaling, and explicit threat-coverage evaluation
 - [x] Phase 8 — Bounded entangling/collective-ancilla experiments and authenticated transcript demonstration
 - [x] Phase 9 — Bounded multi-qubit density-matrix simulator, CPTP noise channels, measurement and entropy
-- [x] Phase 10 — Interactive circuit workbench with gate palette, noise injection, probability bars and density-matrix heatmap
+- [x] Phase 10 — Interactive circuit workbench with gate palette, noise injection, probability bars and density-matrix heatmap\n- [x] Phase 11 — Adversarial circuit comparison, entangling probe, noise/rotation injection, state metrics and reproducible reports
 - [ ] Independent formal security analysis and physical/noisy hardware validation
 
 ## License
