@@ -6,7 +6,7 @@ from qshield.phase11_lab import run_adversarial_circuit_experiment
 def test_entangling_probe_reduces_signal_purity_and_correlates_probe():
     result = run_adversarial_circuit_experiment(
         signal_qubits=1, initial_labels=["X+"], operations=[],
-        attack_type="entangling_probe", repetitions=3, seed=11,
+        attack_type="entangling_probe", attack_strength=0.5, repetitions=3, seed=11,
     )
     assert result["mean_fidelity"] == pytest.approx(0.5)
     assert result["mean_signal_purity"] == pytest.approx(0.5)
