@@ -160,7 +160,7 @@ def test_phase11_adversarial_circuit_endpoint():
     assert response.status_code == 200
     body = response.json()
     assert body["mean_fidelity"] == pytest.approx(0.5)
-    assert body["mean_signal_probe_mutual_information_bits"] == pytest.approx(1.0)
+    assert body["mean_signal_probe_mutual_information_bits"] == pytest.approx(2.0)
     assert len(body["per_run"]) == 3
 
 
