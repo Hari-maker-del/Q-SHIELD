@@ -81,6 +81,42 @@ def test_teleportation_qds_security_parameter_bounds():
     })
     assert response.status_code == 422
 
+
+def test_phase17_qds_evaluation_endpoint_separates_attack_populations():
+    response = client.post("/api/evaluation/qds-phase17", json={
+        "states": ["X+"],
+        "channel_attacks": ["bit_flip"],
+        "control_attacks": ["replay", "impersonation"],
+        "stages": ["alice_to_bob"],
+        "runs_per_scenario": 1,
+        "security_parameter": 2,
+        "seed": 92
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["phase"] == 17
+    assert body["honest_baseline"]["trials"] == 1
+    assert body["quantum_channel_attacks"]["trials"] == 1
+    assert body["classical_control_attacks"]["trials"] == 2
+    assert body["classical_control_attacks"]["bypass_count"] == 0
+
+
+def test_phase17_qds_evaluation_catalog_endpoint():
+    response = client.get("/api/qds/evaluation-catalog")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["populations_are_separate"] is True
+    assert "transcript_tamper" in body["control_attacks"]
+
+
+def test_phase17_qds_evaluation_rejects_unknown_attack():
+    response = client.post("/api/evaluation/qds-phase17", json={
+        "states": ["X+"], "channel_attacks": ["replay"],
+        "control_attacks": ["replay"], "stages": ["alice_to_bob"],
+        "runs_per_scenario": 1, "security_parameter": 1
+    })
+    assert response.status_code == 400
+
 def test_protocol_honest_run():
     response = client.post("/api/protocol/run", json={
         "state": "Y+", "seed": 10, "attack": "none",

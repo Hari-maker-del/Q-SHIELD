@@ -12,6 +12,11 @@ from .qds_protocol import (
     SUPPORTED_ATTACKS as QDS_ATTACKS,
     run_teleportation_qds,
 )
+from .phase17_qds_evaluation import (
+    CHANNEL_ATTACKS as QDS_CHANNEL_ATTACKS,
+    CONTROL_ATTACKS as QDS_CONTROL_ATTACKS,
+    run_qds_adversarial_evaluation,
+)
 from .statistics import binomial_acceptance_probability
 from .adversarial import collective_shared_ancilla_attack, create_authenticated_packet, entangling_ancilla_attack, TranscriptSessionStore
 from .density_simulator import run_density_circuit
@@ -151,6 +156,17 @@ class QDSProtocolRequest(BaseModel):
     seed: int = 20261201
     attack: str = "none"
     attack_stage: str = "alice_to_bob"
+    measurement_basis: str = "Z"
+
+
+class QDSAdversarialEvaluationRequest(BaseModel):
+    states: list[str] = Field(default_factory=lambda: ["Z+", "Z-", "X+", "X-", "Y+", "Y-"], min_length=1, max_length=6)
+    channel_attacks: list[str] = Field(default_factory=lambda: list(QDS_CHANNEL_ATTACKS), min_length=1, max_length=6)
+    control_attacks: list[str] = Field(default_factory=lambda: list(QDS_CONTROL_ATTACKS), min_length=1, max_length=4)
+    stages: list[str] = Field(default_factory=lambda: list(QDS_ATTACK_STAGES), min_length=1, max_length=3)
+    runs_per_scenario: int = Field(default=20, ge=1, le=100)
+    security_parameter: int = Field(default=4, ge=1, le=16)
+    seed: int = 20261201
     measurement_basis: str = "Z"
 
 
@@ -336,6 +352,27 @@ def qds_run(payload: QDSProtocolRequest):
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/evaluation/qds-phase17")
+def qds_phase17_evaluation(payload: QDSAdversarialEvaluationRequest):
+    try:
+        return run_qds_adversarial_evaluation(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/qds/evaluation-catalog")
+def qds_evaluation_catalog():
+    return {
+        "channel_attacks": list(QDS_CHANNEL_ATTACKS),
+        "control_attacks": list(QDS_CONTROL_ATTACKS),
+        "stages": list(QDS_ATTACK_STAGES),
+        "states": ["Z+", "Z-", "X+", "X-", "Y+", "Y-"],
+        "metrics": ["false_rejection_rate", "false_acceptance_rate", "detection_rate", "control_plane_bypass_rate"],
+        "confidence_interval": "95% Wilson score interval",
+        "populations_are_separate": True,
+    }
 
 
 @app.get("/api/protocol/attacks")

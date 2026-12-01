@@ -264,3 +264,12 @@ The dedicated `/api/qds/run` workflow models a published teleportation-QOTP arbi
 This is a separate research protocol module; the earlier `/api/protocol/run` endpoint remains the original simplified demonstration for backward compatibility. See [docs/phase-b-teleportation-qds.md](docs/phase-b-teleportation-qds.md) for the algorithm, resource accounting, API example, and assumptions.
 
 **Security and deployment limits:** this simulator does not implement QKD, physical Bell-pair distribution, authenticated classical channels, or hardware noise. Seeded random keys model ideal fresh pre-shared keys. The paper's overall signature analysis assumes a trusted non-colluding Trent and authenticated classical channels; this code does not prove those assumptions or the formal security games. Do not describe the implementation as production cryptography or an unconditional-security proof.
+
+
+## Phase C — QDS adversarial evaluation (Phase 17)
+
+The new `POST /api/evaluation/qds-phase17` endpoint evaluates the Phase B teleportation-QOTP QDS model across honest runs, quantum-channel attacks, and classical control-plane attacks. It reports FRR, quantum-channel FAR, attack detection rates, and 95% Wilson intervals. Replay, impersonation, unauthorized-verification and transcript-tampering results are kept in a separate HMAC transcript-guard population and are never pooled with quantum-channel results.
+
+Supported channel attacks: bit flip, phase flip, random Pauli, amplitude damping, intercept/resend, and random-state substitution. Each can be injected at Alice→Bob, Bob→Trent, or Trent→Bob. Supported control tests: replay, signer impersonation, unauthorized verifier, and transcript tampering.
+
+See [docs/phase-c-qds-adversarial-evaluation.md](docs/phase-c-qds-adversarial-evaluation.md) for the threat model, formulas, endpoint schema, sample-size cap, and limitations. Wilson intervals describe experiment sampling uncertainty; they are not cryptographic security proofs. The HMAC control fixture assumes a pre-shared test key and is not production PKI or a deployed authentication service.
