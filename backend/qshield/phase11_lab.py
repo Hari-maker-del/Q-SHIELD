@@ -43,8 +43,8 @@ def _insert_attack(
         raise ValueError("attack_position must be between zero and the operation count.")
     attack_ops: list[dict[str, Any]]
     if attack_type == "entangling_probe":
+        # The probe starts in |0>; CNOT entangles it with a superposed signal.
         attack_ops = [
-            {"type": "gate", "name": "ry", "targets": [ancilla], "params": {"theta": float(strength) * np.pi}},
             {"type": "gate", "name": "cnot", "targets": [target, ancilla]},
         ]
     elif attack_type in {"bit_flip", "phase_flip", "depolarizing", "amplitude_damping", "phase_damping"}:
