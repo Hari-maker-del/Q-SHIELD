@@ -19,6 +19,7 @@ type HistoryItem = {id:number;attack:string;detection:number;fp:number;time:stri
 type CircuitOp = {type:"gate"|"channel"|"measure";name:string;targets:number[];probability?:number;params?:{theta:number}};
 type CircuitResult = {n_qubits:number;density_matrix:number[][][];measurement_probabilities:number[];purity:number;von_neumann_entropy_bits:number;trace:number;events:{index:number;type:string;name?:string;targets:number[];outcome?:number;probability?:number}[];limitations:string[]};
 type Phase11Result = {attack_type:string;signal_qubits:number;attack_position:number;attack_strength:number|null;repetitions:number;seed:number;mean_fidelity:number;fidelity_min:number;fidelity_max:number;mean_trace_distance:number;mean_signal_purity:number;mean_signal_entropy_bits:number;mean_probe_entropy_bits:number;mean_signal_probe_mutual_information_bits:number;flagged_runs:number;detection_rate:number;detection_rate_wilson_95ci:number[];per_run:{run:number;fidelity:number;trace_distance:number;flagged:boolean}[];attack_events:{index:number;type:string;name?:string;targets:number[]}[];interpretation:string;limitations:string[]};
+type Phase12Result = {phase:number;honest_baseline:{trials:number;false_rejection_rate:number;false_rejection_rate_wilson_95ci:number[]};attacked_population:{trials:number;false_acceptance_rate:number;false_acceptance_rate_wilson_95ci:number[]};ranking:{attack:string;stage:string;trials:number;false_acceptances:number;false_acceptance_rate:number}[];limitations:string[]};
 type ProtocolResult = {
   status:string;accepted:boolean;attack:string;attack_stage:string;attack_applied:boolean;
   rejection_stage:string|null;trent_verification:{accepted:boolean;state_fidelity:number;equal_fraction:number;equal_count:number;repetitions:number}|null;
@@ -43,6 +44,7 @@ export default function App() {
   const [protocolAttack,setProtocolAttack]=useState("none"),[protocolStage,setProtocolStage]=useState("alice_to_bob");
   const [protocolProbability,setProtocolProbability]=useState(1),[protocolResult,setProtocolResult]=useState<ProtocolResult|null>(null),[protocolLoading,setProtocolLoading]=useState(false);
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
+  const [phase12Result,setPhase12Result]=useState<Phase12Result|null>(null),[phase12Loading,setPhase12Loading]=useState(false);
   const [circuitQubits,setCircuitQubits]=useState(2),[circuitOps,setCircuitOps]=useState<CircuitOp[]>([]);
   const [gateTarget,setGateTarget]=useState(0),[channelProbability,setChannelProbability]=useState(.15),[rotationAngle,setRotationAngle]=useState(1.5708);
   const [circuitResult,setCircuitResult]=useState<CircuitResult|null>(null),[circuitLoading,setCircuitLoading]=useState(false);
@@ -94,12 +96,20 @@ export default function App() {
       setProtocolLoading(false);
     }
   }
+  async function runPhase12() {
+    setPhase12Loading(true);setError("");
+    try {
+      const d=await request("/api/evaluation/phase12",{runs_per_scenario:5,verification_repetitions:64,acceptance_threshold:threshold,seed});
+      setPhase12Result(d as Phase12Result);
+    } catch(err) {setError(err instanceof Error?err.message:"Phase 12 evaluation failed");}
+    finally {setPhase12Loading(false);}
+  }
   async function calcBound(e:FormEvent) {
     e.preventDefault();setError("");
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["security","Security bounds","07"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["phase12","Security evaluation","07"],["security","Security bounds","08"]];
 
   function addGate(name:string, targets:number[]) {
     setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
@@ -302,6 +312,25 @@ export default function App() {
             <div className="notice"><b>LIMITATIONS</b><span>{protocolResult.limitations.join(" ")}</span></div>
             </>:<div className="empty"><div>⇄</div><b>No protocol run yet</b><p>Execute the honest flow first, then inject attacks at each transfer boundary to observe where verification rejects.</p></div>}
           </div>
+        </div>
+      </section>
+
+      <section id="phase12" className="section">
+        <div className="section-head"><div><small>07 / PHASE 12 · PROTOCOL-LEVEL EVALUATION</small><h2>Security evaluation engine</h2></div><label>END-TO-END VERIFIER DECISIONS</label></div>
+        <div className="panel tool">
+          <div className="panel-head"><div><small>REPRODUCIBLE TEST MATRIX</small><h3>Measure false acceptance and false rejection</h3></div><span className="chip">{phase12Result?"REPORT READY":"READY TO RUN"}</span></div>
+          <p>Evaluates actual Alice–Bob–Trent protocol decisions across all Pauli eigenstates, X/Y/Z bases, supported attack models and transfer stages. Attacks are injected at probability 100%; the honest baseline measures false rejection.</p>
+          <button className="primary" disabled={!online||phase12Loading} onClick={()=>void runPhase12()}>{phase12Loading?"Evaluating protocol matrix…":"Run Phase 12 evaluation ↗"}</button>
+          {phase12Result&&<><div className="metrics">
+            <Metric label="HONEST FALSE REJECTION" value={pct(phase12Result.honest_baseline.false_rejection_rate)} note={phase12Result.honest_baseline.trials+" honest protocol runs"}/>
+            <Metric label="ATTACK FALSE ACCEPTANCE" value={pct(phase12Result.attacked_population.false_acceptance_rate)} note={phase12Result.attacked_population.trials+" attack-injected runs"}/>
+            <Metric label="HONEST 95% CI" value={phase12Result.honest_baseline.false_rejection_rate_wilson_95ci.map(pct).join(" – ")} note="Wilson interval"/>
+            <Metric label="ATTACK 95% CI" value={phase12Result.attacked_population.false_acceptance_rate_wilson_95ci.map(pct).join(" – ")} note="Wilson interval"/>
+          </div>
+          <div className="analyst"><small>EMPIRICAL RESILIENCE RANKING · LOWEST FALSE-ACCEPTANCE FIRST</small>
+            <div className="history">{phase12Result.ranking.slice(0,12).map((r,i)=><div className="history-row" key={r.attack+r.stage+i}><b>{r.attack.replace(/_/g," ")}</b><span>{r.stage.replace(/_/g," ")}</span><span>{r.false_acceptances}/{r.trials}</span><strong>{pct(r.false_acceptance_rate)}</strong></div>)}</div>
+          </div>
+          <div className="notice"><b>MODEL LIMITATIONS</b><span>{phase12Result.limitations.join(" ")}</span></div></>}
         </div>
       </section>
 
