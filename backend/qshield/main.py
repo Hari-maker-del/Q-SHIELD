@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .attacks import ATTACKS, run_attack
+from .protocol import PROTOCOL_ATTACKS, run_protocol
 from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
@@ -47,6 +48,17 @@ class QOTPRequest(BaseModel):
 class BoundRequest(BaseModel):
     f_max: float = Field(ge=0, le=1)
     repetitions: int = Field(ge=1, le=100000)
+
+
+class ProtocolRequest(BaseModel):
+    state: str = "Y+"
+    seed: int = 42
+    attack: str = "none"
+    attack_stage: str = "alice_to_bob"
+    attack_probability: float = Field(default=1.0, ge=0, le=1)
+    measurement_basis: str = "Z"
+    verification_repetitions: int = Field(default=128, ge=1, le=10000)
+    acceptance_threshold: float = Field(default=0.90, gt=0.5, le=1)
 
 
 @app.get("/api/health")
@@ -124,5 +136,31 @@ def security_bound(payload: BoundRequest):
             "upper_bound": false_accept_bound(payload.f_max, payload.repetitions),
             "assumption": "Only applies under the specified repeated-independent-test model; not a universal security guarantee.",
         }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+
+@app.get("/api/protocol/attacks")
+def protocol_attacks():
+    return {
+        "attacks": list(PROTOCOL_ATTACKS),
+        "stages": ["alice_to_bob", "bob_to_trent", "trent_to_bob"],
+    }
+
+
+@app.post("/api/protocol/run")
+def protocol_run(payload: ProtocolRequest):
+    try:
+        return run_protocol(
+            state_label=payload.state,
+            seed=payload.seed,
+            attack=payload.attack,
+            attack_stage=payload.attack_stage,
+            attack_probability=payload.attack_probability,
+            measurement_basis=payload.measurement_basis,
+            verification_repetitions=payload.verification_repetitions,
+            acceptance_threshold=payload.acceptance_threshold,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
