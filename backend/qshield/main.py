@@ -11,6 +11,7 @@ from .statistics import binomial_acceptance_probability
 from .adversarial import collective_shared_ancilla_attack, create_authenticated_packet, entangling_ancilla_attack, verify_packet_once
 from .density_simulator import run_density_circuit
 from .phase11_lab import run_adversarial_circuit_experiment
+from .phase12_evaluation import run_security_evaluation
 from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
@@ -81,6 +82,17 @@ class AdversarialCircuitRequest(BaseModel):
     repetitions: int = Field(default=20, ge=1, le=200)
     detection_threshold: float = Field(default=0.95, gt=0.5, le=1)
     seed: int = 2026
+
+
+class Phase12EvaluationRequest(BaseModel):
+    states: list[str] = Field(default_factory=lambda: ["Z+", "Z-", "X+", "X-", "Y+", "Y-"], min_length=1, max_length=6)
+    measurement_bases: list[str] = Field(default_factory=lambda: ["X", "Y", "Z"], min_length=1, max_length=3)
+    attacks: list[str] = Field(default_factory=lambda: ["bit_flip", "phase_flip", "depolarizing", "amplitude_damping", "intercept_resend", "forgery", "replay", "impersonation"], min_length=1, max_length=8)
+    stages: list[str] = Field(default_factory=lambda: ["alice_to_bob", "bob_to_trent", "trent_to_bob"], min_length=1, max_length=3)
+    runs_per_scenario: int = Field(default=10, ge=1, le=100)
+    verification_repetitions: int = Field(default=128, ge=1, le=1000)
+    acceptance_threshold: float = Field(default=0.90, gt=0.5, le=1)
+    seed: int = 20261212
 
 
 class EntanglingAttackRequest(BaseModel):
@@ -195,6 +207,14 @@ def security_bound(payload: BoundRequest):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+
+
+@app.post("/api/evaluation/phase12")
+def phase12_evaluation(payload: Phase12EvaluationRequest):
+    try:
+        return run_security_evaluation(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/protocol/attacks")
