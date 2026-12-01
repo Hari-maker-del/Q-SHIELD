@@ -80,6 +80,15 @@ jobs:
           path: phase14-report/
           if-no-files-found: error
 
+      - name: Generate Phase 15 threat intelligence report
+        run: python -m qshield.phase15_report --output-dir ../phase15-report --seed 20261501
+      - name: Upload Phase 15 threat intelligence reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: q-shield-phase15-threat-intelligence
+          path: phase15-report/
+          if-no-files-found: error
+
       - name: Generate Phase 12 security evaluation report
         run: python -m qshield.phase12_report --output-dir ../phase12-report --seed 20261212
       - name: Upload Phase 12 security evaluation reports
