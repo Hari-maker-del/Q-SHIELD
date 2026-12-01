@@ -87,10 +87,9 @@ def run_adversarial_circuit_experiment(
         raise ValueError("At most 60 user circuit operations are supported.")
     if not 0 <= attack_target < signal_qubits:
         raise ValueError("attack_target must refer to a signal qubit.")
-    if not 0 <= attack_strength <= 1:
-        raise ValueError("attack_strength must be between 0 and 1.")
-    if attack_type == "coherent_rotation" and attack_strength > 2 * np.pi:
-        raise ValueError("coherent_rotation strength must be in [0, 2π].")
+    max_strength = 2 * np.pi if attack_type == "coherent_rotation" else 1.0
+    if not 0 <= attack_strength <= max_strength:
+        raise ValueError(f"attack_strength must be between 0 and {max_strength:.6g} for this attack.")
     if not 1 <= repetitions <= 200:
         raise ValueError("repetitions must be between 1 and 200.")
     if not 0.5 < detection_threshold <= 1:
