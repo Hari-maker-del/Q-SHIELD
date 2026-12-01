@@ -281,7 +281,7 @@ export default function App() {
       </section>
 
       <section id="protocol" className="section">
-        <div className="section-head"><div><small>04 / END-TO-END WORKFLOW</small><h2>Alice · Bob · Trent protocol</h2></div><label>ARBITRATED SIGNATURE DEMO</label></div>
+        <div className="section-head"><div><small>06 / END-TO-END WORKFLOW</small><h2>Alice · Bob · Trent protocol</h2></div><label>ARBITRATED SIGNATURE DEMO</label></div>
         <div className="tools-grid">
           <form className="panel tool" onSubmit={runProtocol}>
             <div className="panel-head"><div><small>PROTOCOL EXPERIMENT</small><h3>Configure a signature run</h3></div><span className="glyph">⇄</span></div>
@@ -306,7 +306,7 @@ export default function App() {
       </section>
 
       <section id="security" className="section">
-        <div className="section-head"><div><small>06 / STATISTICAL SECURITY</small><h2>False-acceptance analysis</h2></div><label>MODEL-DEPENDENT BOUND</label></div>
+        <div className="section-head"><div><small>07 / STATISTICAL SECURITY</small><h2>False-acceptance analysis</h2></div><label>MODEL-DEPENDENT BOUND</label></div>
         <div className="tools-grid">
           <form className="panel tool" onSubmit={calcBound}><div className="panel-head"><div><small>BOUND CALCULATOR</small><h3>Configure parameters</h3></div><span className="glyph">ƒ</span></div><label>MAXIMUM ADVERSARIAL FIDELITY · FMAX</label><input type="number" min="0" max="1" step=".01" value={fmax} onChange={e=>setFmax(+e.target.value)}/><label>VERIFICATION REPETITIONS · λ</label><input type="number" min="1" max="100000" value={lambda} onChange={e=>setLambda(+e.target.value)}/><div className="formula">P(false accept) = P[X ≥ ceil(τλ)]<br/>X ~ Binomial(λ, (1 + Fmax) / 2)</div><button className="secondary" disabled={!online}>Calculate upper bound ↗</button></form>
           <div className="panel bound-result"><small>THRESHOLD-AWARE FALSE-ACCEPT PROBABILITY</small><strong>{bound===null?"—":bound.toExponential(4)}</strong><p>{bound===null?"Enter model parameters and calculate the theoretical upper bound under the stated assumptions.": "For Fmax = "+fmax+", λ = "+lambda+", and threshold = "+threshold+". Exact binomial tail under the ideal independent-test model."}</p><div className="notice"><b>CAUTION</b><span>This expression is not a universal security guarantee. Validity depends on the protocol and threat model.</span></div></div>
