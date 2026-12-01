@@ -12,6 +12,13 @@ from .qds_protocol import (
     SUPPORTED_ATTACKS as QDS_ATTACKS,
     run_teleportation_qds,
 )
+from .phase_d_qds_research import run_authenticated_qds, run_density_channel_evaluation
+from .phase_e_multihop import run_multihop_correlated_evaluation
+from .phase17_qds_evaluation import (
+    CHANNEL_ATTACKS as QDS_CHANNEL_ATTACKS,
+    CONTROL_ATTACKS as QDS_CONTROL_ATTACKS,
+    run_qds_adversarial_evaluation,
+)
 from .statistics import binomial_acceptance_probability
 from .adversarial import collective_shared_ancilla_attack, create_authenticated_packet, entangling_ancilla_attack, TranscriptSessionStore
 from .density_simulator import run_density_circuit
@@ -152,6 +159,43 @@ class QDSProtocolRequest(BaseModel):
     attack: str = "none"
     attack_stage: str = "alice_to_bob"
     measurement_basis: str = "Z"
+
+
+class QDSAdversarialEvaluationRequest(BaseModel):
+    states: list[str] = Field(default_factory=lambda: ["Z+", "Z-", "X+", "X-", "Y+", "Y-"], min_length=1, max_length=6)
+    channel_attacks: list[str] = Field(default_factory=lambda: list(QDS_CHANNEL_ATTACKS), min_length=1, max_length=6)
+    control_attacks: list[str] = Field(default_factory=lambda: list(QDS_CONTROL_ATTACKS), min_length=1, max_length=4)
+    stages: list[str] = Field(default_factory=lambda: list(QDS_ATTACK_STAGES), min_length=1, max_length=3)
+    runs_per_scenario: int = Field(default=20, ge=1, le=100)
+    security_parameter: int = Field(default=4, ge=1, le=16)
+    seed: int = 20261201
+    measurement_basis: str = "Z"
+
+
+class AuthenticatedQDSRequest(BaseModel):
+    state: str = "Y+"
+    security_parameter: int = Field(default=4, ge=1, le=16)
+    seed: int = 20261201
+    attack: str = "none"
+    attack_stage: str = "alice_to_bob"
+    measurement_basis: str = "Z"
+    tamper_sequence: int | None = Field(default=None, ge=0)
+
+
+class QDSDensityEvaluationRequest(BaseModel):
+    states: list[str] = Field(default_factory=lambda: ["Z+", "Z-", "X+", "X-", "Y+", "Y-"], min_length=1, max_length=6)
+    channels: list[str] = Field(default_factory=lambda: ["bit_flip", "phase_flip", "depolarizing", "amplitude_damping", "phase_damping"], min_length=1, max_length=5)
+    stages: list[str] = Field(default_factory=lambda: ["alice_to_bob", "bob_to_trent", "trent_to_bob"], min_length=1, max_length=3)
+    probability: float = Field(default=0.15, ge=0, le=1)
+
+
+class PhaseEMultihopRequest(BaseModel):
+    states: list[str] = Field(default_factory=lambda: ["Z+", "Z-", "X+", "X-", "Y+", "Y-"], min_length=1, max_length=6)
+    channels: list[str] = Field(default_factory=lambda: ["bit_flip", "phase_flip", "depolarizing", "amplitude_damping", "phase_damping"], min_length=1, max_length=5)
+    probabilities: list[float] = Field(default_factory=lambda: [0.05, 0.05, 0.05], min_length=3, max_length=3)
+    first_state: str = "X+"
+    second_state: str = "Y+"
+    seed: int = 20261201
 
 
 @app.get("/api/health")
@@ -336,6 +380,55 @@ def qds_run(payload: QDSProtocolRequest):
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/evaluation/qds-phase17")
+def qds_phase17_evaluation(payload: QDSAdversarialEvaluationRequest):
+    try:
+        return run_qds_adversarial_evaluation(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/qds/run-authenticated")
+def qds_run_authenticated(payload: AuthenticatedQDSRequest):
+    try:
+        return run_authenticated_qds(
+            state_label=payload.state, security_parameter=payload.security_parameter,
+            seed=payload.seed, attack=payload.attack, attack_stage=payload.attack_stage,
+            measurement_basis=payload.measurement_basis, tamper_sequence=payload.tamper_sequence,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/evaluation/qds-phase18-density")
+def qds_phase18_density(payload: QDSDensityEvaluationRequest):
+    try:
+        return run_density_channel_evaluation(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/evaluation/qds-phase19-multihop")
+def qds_phase19_multihop(payload: PhaseEMultihopRequest):
+    try:
+        return run_multihop_correlated_evaluation(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/qds/evaluation-catalog")
+def qds_evaluation_catalog():
+    return {
+        "channel_attacks": list(QDS_CHANNEL_ATTACKS),
+        "control_attacks": list(QDS_CONTROL_ATTACKS),
+        "stages": list(QDS_ATTACK_STAGES),
+        "states": ["Z+", "Z-", "X+", "X-", "Y+", "Y-"],
+        "metrics": ["false_rejection_rate", "false_acceptance_rate", "detection_rate", "control_plane_bypass_rate"],
+        "confidence_interval": "95% Wilson score interval",
+        "populations_are_separate": True,
+    }
 
 
 @app.get("/api/protocol/attacks")
