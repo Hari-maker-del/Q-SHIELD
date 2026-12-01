@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from .attacks import ATTACKS, run_attack
 from .protocol import PROTOCOL_ATTACKS, run_protocol
+from .statistics import binomial_acceptance_probability
 from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
@@ -48,6 +49,12 @@ class QOTPRequest(BaseModel):
 class BoundRequest(BaseModel):
     f_max: float = Field(ge=0, le=1)
     repetitions: int = Field(ge=1, le=100000)
+
+
+class AcceptanceProbabilityRequest(BaseModel):
+    f_max: float = Field(ge=0, le=1)
+    repetitions: int = Field(ge=1, le=10000)
+    acceptance_threshold: float = Field(default=0.90, gt=0.5, le=1)
 
 
 class ProtocolRequest(BaseModel):
@@ -162,5 +169,26 @@ def protocol_run(payload: ProtocolRequest):
             verification_repetitions=payload.verification_repetitions,
             acceptance_threshold=payload.acceptance_threshold,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+
+@app.post("/api/security/false-accept-probability")
+def security_false_accept_probability(payload: AcceptanceProbabilityRequest):
+    try:
+        return {
+            "f_max": payload.f_max,
+            "repetitions": payload.repetitions,
+            "acceptance_threshold": payload.acceptance_threshold,
+            "minimum_equal_outcomes": __import__("math").ceil(
+                payload.acceptance_threshold * payload.repetitions - 1e-12
+            ),
+            "false_accept_probability": binomial_acceptance_probability(
+                payload.f_max, payload.repetitions, payload.acceptance_threshold
+            ),
+            "model": "Exact binomial tail for independent ideal swap-test outcomes with P(equal)=(1+Fmax)/2.",
+            "assumption": "Applies only under the specified ideal pure-state model and independent repetitions; not a universal security guarantee.",
+        }
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
