@@ -217,3 +217,15 @@ Phase 14 learns a global verification threshold and attack-specific thresholds f
 - CI artifact: `q-shield-phase14-adaptive-defense`
 
 The policy assumes the attack family is already known; no attack classifier or online learning is claimed. Held-out seed evaluation is not evidence of generalization to unknown adversaries or a formal cryptographic security guarantee.
+
+
+## Phase 15 — Quantum Threat Intelligence & Unknown-Attack Detection
+
+Phase 15 builds a transparent nearest-centroid classifier from aggregate protocol acceptance/rejection behavior and known state, basis, and transfer-stage context. It trains on known attack families and withholds one family from training and novelty-threshold calibration, then tests both on disjoint seeds.
+
+- API: `POST /api/evaluation/phase15`
+- Report: `python -m qshield.phase15_report --output-dir ../phase15-report --seed 20261501`
+- Documentation: [Phase 15 threat intelligence](docs/phase15-threat-intelligence.md)
+- CI artifact: `q-shield-phase15-threat-intelligence`
+
+This is a controlled novelty-detection experiment on the idealized simulator, not a general zero-day detector or production intrusion-detection system. Attack labels are training targets, never input features.
