@@ -16,7 +16,7 @@ def generate_report(output_dir: Path, seed: int = 20261211) -> dict:
         {"type": "gate", "name": "cnot", "targets": [0, 1]},
     ]
     scenarios = [
-        ("entangling_probe", 0.5),
+        ("entangling_probe", 0.0),
         ("bit_flip", 0.15),
         ("phase_flip", 0.15),
         ("depolarizing", 0.15),
