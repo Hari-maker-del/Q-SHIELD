@@ -86,7 +86,7 @@ export default function App() {
   }
   async function calcBound(e:FormEvent) {
     e.preventDefault();setError("");
-    try{const d=await request("/api/security/false-accept-bound",{f_max:fmax,repetitions:lambda});setBound(d.upper_bound);}
+    try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
   const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["protocol","Signature protocol","04"],["security","Security bounds","05"]];
@@ -172,8 +172,8 @@ export default function App() {
       <section id="security" className="section">
         <div className="section-head"><div><small>05 / STATISTICAL SECURITY</small><h2>False-acceptance analysis</h2></div><label>MODEL-DEPENDENT BOUND</label></div>
         <div className="tools-grid">
-          <form className="panel tool" onSubmit={calcBound}><div className="panel-head"><div><small>BOUND CALCULATOR</small><h3>Configure parameters</h3></div><span className="glyph">ƒ</span></div><label>MAXIMUM ADVERSARIAL FIDELITY · FMAX</label><input type="number" min="0" max="1" step=".01" value={fmax} onChange={e=>setFmax(+e.target.value)}/><label>VERIFICATION REPETITIONS · λ</label><input type="number" min="1" max="100000" value={lambda} onChange={e=>setLambda(+e.target.value)}/><div className="formula">P(false accept) ≤ ((1 + Fmax) / 2)<sup>λ</sup></div><button className="secondary" disabled={!online}>Calculate upper bound ↗</button></form>
-          <div className="panel bound-result"><small>CALCULATED UPPER BOUND</small><strong>{bound===null?"—":bound.toExponential(4)}</strong><p>{bound===null?"Enter model parameters and calculate the theoretical upper bound under the stated assumptions.": "For Fmax = "+fmax+" and λ = "+lambda+". This bound assumes repeated independent ideal tests."}</p><div className="notice"><b>CAUTION</b><span>This expression is not a universal security guarantee. Validity depends on the protocol and threat model.</span></div></div>
+          <form className="panel tool" onSubmit={calcBound}><div className="panel-head"><div><small>BOUND CALCULATOR</small><h3>Configure parameters</h3></div><span className="glyph">ƒ</span></div><label>MAXIMUM ADVERSARIAL FIDELITY · FMAX</label><input type="number" min="0" max="1" step=".01" value={fmax} onChange={e=>setFmax(+e.target.value)}/><label>VERIFICATION REPETITIONS · λ</label><input type="number" min="1" max="100000" value={lambda} onChange={e=>setLambda(+e.target.value)}/><div className="formula">P(false accept) = P[X ≥ ceil(τλ)]<br/>X ~ Binomial(λ, (1 + Fmax) / 2)</div><button className="secondary" disabled={!online}>Calculate upper bound ↗</button></form>
+          <div className="panel bound-result"><small>THRESHOLD-AWARE FALSE-ACCEPT PROBABILITY</small><strong>{bound===null?"—":bound.toExponential(4)}</strong><p>{bound===null?"Enter model parameters and calculate the theoretical upper bound under the stated assumptions.": "For Fmax = "+fmax+", λ = "+lambda+", and threshold = "+threshold+". Exact binomial tail under the ideal independent-test model."}</p><div className="notice"><b>CAUTION</b><span>This expression is not a universal security guarantee. Validity depends on the protocol and threat model.</span></div></div>
         </div>
       </section>
 
