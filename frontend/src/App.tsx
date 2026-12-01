@@ -97,7 +97,10 @@ export default function App() {
   const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["protocol","Signature protocol","05"],["security","Security bounds","06"]];
 
   function addGate(name:string, targets:number[]) {
-    setCircuitOps(ops=>[...ops,{type:"gate",name,targets}]);setCircuitResult(null);
+    setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
+  }
+  function addMeasurement() {
+    setCircuitOps(ops=>[...ops,{type:"measure",name:"measure",targets:[gateTarget]}]);setCircuitResult(null);
   }
   function addNoise(name:string) {
     setCircuitOps(ops=>[...ops,{type:"channel",name,targets:[gateTarget],probability:channelProbability}]);setCircuitResult(null);
