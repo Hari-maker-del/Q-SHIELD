@@ -43,7 +43,7 @@ export default function App() {
   const [protocolProbability,setProtocolProbability]=useState(1),[protocolResult,setProtocolResult]=useState<ProtocolResult|null>(null),[protocolLoading,setProtocolLoading]=useState(false);
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
   const [circuitQubits,setCircuitQubits]=useState(2),[circuitOps,setCircuitOps]=useState<CircuitOp[]>([]);
-  const [gateTarget,setGateTarget]=useState(0),[channelProbability,setChannelProbability]=useState(.15);
+  const [gateTarget,setGateTarget]=useState(0),[channelProbability,setChannelProbability]=useState(.15),[rotationAngle,setRotationAngle]=useState(1.5708);
   const [circuitResult,setCircuitResult]=useState<CircuitResult|null>(null),[circuitLoading,setCircuitLoading]=useState(false);
   const chosen=useMemo(()=>ATTACKS.find(x=>x[0]===attack),[attack]);
 
@@ -174,7 +174,7 @@ export default function App() {
             <select value={circuitQubits} onChange={e=>{setCircuitQubits(+e.target.value);setCircuitOps([]);setCircuitResult(null);setGateTarget(0);}}><option value={1}>1 qubit</option><option value={2}>2 qubits</option><option value={3}>3 qubits</option><option value={4}>4 qubits</option></select>
             <label>GATE TARGET</label>
             <select value={gateTarget} onChange={e=>setGateTarget(+e.target.value)}>{Array.from({length:circuitQubits},(_,i)=><option key={i} value={i}>Qubit {i}</option>)}</select>
-            <div className="gate-palette">{["h","x","y","z","rx","ry","rz"].map(g=><button type="button" key={g} onClick={()=>addGate(g,[gateTarget])}>{g.toUpperCase()}</button>)}</div>
+            <div className="gate-palette">{["h","x","y","z","rx","ry","rz"].map(g=><button type="button" key={g} onClick={()=>addGate(g,[gateTarget])}>{g.toUpperCase()}</button>)}</div>\n            <div className="range-head"><label>ROTATION ANGLE · RX / RY / RZ</label><b>{rotationAngle.toFixed(2)} rad</b></div><input className="range" type="range" min="-6.2832" max="6.2832" step=".1" value={rotationAngle} onChange={e=>setRotationAngle(+e.target.value)}/>\n            <button type="button" className="measure-button" onClick={addMeasurement}>＋ Add measurement on q{gateTarget}</button>
             <label>TWO-QUBIT GATES · TARGETS Q0 AND Q1</label>
             <div className="gate-palette">{["cnot","cz","swap"].map(g=><button type="button" key={g} disabled={circuitQubits<2} onClick={()=>addGate(g,[0,1])}>{g.toUpperCase()}</button>)}</div>
             <label>ADD NOISE · TARGET QUBIT {gateTarget}</label>
@@ -185,8 +185,8 @@ export default function App() {
           </div>
           <div className="panel circuit-view">
             <div className="panel-head"><div><small>LIVE CIRCUIT CANVAS</small><h3>{circuitQubits}-qubit register</h3></div><span className="chip">{circuitOps.length} OPERATIONS</span></div>
-            <div className="circuit-wires">{Array.from({length:circuitQubits},(_,q)=><div className="wire-row" key={q}><b>q{q}</b><div className="wire-line"><span>|0⟩</span>{circuitOps.map((op,i)=>op.targets.includes(q)?<i className={op.type==="channel"?"noise-gate":"gate-block"} key={i}>{op.type==="channel"?"∿":op.name.toUpperCase()}</i>:<i className="wire-empty" key={i}/>)}<span className="wire-end">→</span></div></div>)}</div>
-            <div className="operation-list"><small>OPERATION SEQUENCE</small>{circuitOps.length?circuitOps.map((op,i)=><div className="operation-row" key={i}><span>{String(i+1).padStart(2,"0")}</span><b>{op.type==="channel"?"NOISE · ":""}{op.name.toUpperCase()}</b><small>q{op.targets.join(", q")}{op.probability!==undefined?" · p="+op.probability:""}</small><button type="button" aria-label={"Remove operation "+(i+1)} onClick={()=>{setCircuitOps(items=>items.filter((_,j)=>j!==i));setCircuitResult(null);}}>×</button></div>):<p className="empty-inline">Choose gates from the palette to construct your circuit.</p>}</div>
+            <div className="circuit-wires">{Array.from({length:circuitQubits},(_,q)=><div className="wire-row" key={q}><b>q{q}</b><div className="wire-line"><span>|0⟩</span>{circuitOps.map((op,i)=>op.targets.includes(q)?<i className={op.type==="channel"?"noise-gate":"gate-block"} key={i}>{op.type==="channel"?"∿":op.type==="measure"?"M":op.name.toUpperCase()}</i>:<i className="wire-empty" key={i}/>)}<span className="wire-end">→</span></div></div>)}</div>
+            <div className="operation-list"><small>OPERATION SEQUENCE</small>{circuitOps.length?circuitOps.map((op,i)=><div className="operation-row" key={i}><span>{String(i+1).padStart(2,"0")}</span><b>{op.type==="channel"?"NOISE · ":op.type==="measure"?"MEASURE · ":""}{op.name.toUpperCase()}</b><small>q{op.targets.join(", q")}{op.probability!==undefined?" · p="+op.probability:""}</small><button type="button" aria-label={"Remove operation "+(i+1)} onClick={()=>{setCircuitOps(items=>items.filter((_,j)=>j!==i));setCircuitResult(null);}}>×</button></div>):<p className="empty-inline">Choose gates from the palette to construct your circuit.</p>}</div>
           </div>
         </div>
         {circuitResult&&<div className="panel circuit-output">
@@ -225,7 +225,7 @@ export default function App() {
       </section>
 
       <section id="security" className="section">
-        <div className="section-head"><div><small>05 / STATISTICAL SECURITY</small><h2>False-acceptance analysis</h2></div><label>MODEL-DEPENDENT BOUND</label></div>
+        <div className="section-head"><div><small>06 / STATISTICAL SECURITY</small><h2>False-acceptance analysis</h2></div><label>MODEL-DEPENDENT BOUND</label></div>
         <div className="tools-grid">
           <form className="panel tool" onSubmit={calcBound}><div className="panel-head"><div><small>BOUND CALCULATOR</small><h3>Configure parameters</h3></div><span className="glyph">ƒ</span></div><label>MAXIMUM ADVERSARIAL FIDELITY · FMAX</label><input type="number" min="0" max="1" step=".01" value={fmax} onChange={e=>setFmax(+e.target.value)}/><label>VERIFICATION REPETITIONS · λ</label><input type="number" min="1" max="100000" value={lambda} onChange={e=>setLambda(+e.target.value)}/><div className="formula">P(false accept) = P[X ≥ ceil(τλ)]<br/>X ~ Binomial(λ, (1 + Fmax) / 2)</div><button className="secondary" disabled={!online}>Calculate upper bound ↗</button></form>
           <div className="panel bound-result"><small>THRESHOLD-AWARE FALSE-ACCEPT PROBABILITY</small><strong>{bound===null?"—":bound.toExponential(4)}</strong><p>{bound===null?"Enter model parameters and calculate the theoretical upper bound under the stated assumptions.": "For Fmax = "+fmax+", λ = "+lambda+", and threshold = "+threshold+". Exact binomial tail under the ideal independent-test model."}</p><div className="notice"><b>CAUTION</b><span>This expression is not a universal security guarantee. Validity depends on the protocol and threat model.</span></div></div>
