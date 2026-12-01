@@ -69,6 +69,21 @@ export default function App() {
     try{setQotp(await request("/api/qotp/roundtrip",{state:qState,key:key.split("").map(Number)}));}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}finally{setQLoading(false);}
   }
+  async function runProtocol(e:FormEvent) {
+    e.preventDefault();setProtocolLoading(true);setError("");
+    try {
+      const d=await request("/api/protocol/run",{
+        state,seed,attack:protocolAttack,attack_stage:protocolStage,
+        attack_probability:protocolProbability,measurement_basis:basis,
+        verification_repetitions:reps,acceptance_threshold:threshold
+      }) as ProtocolResult;
+      setProtocolResult(d);
+    } catch(err) {
+      setError(err instanceof Error?err.message:"Protocol request failed");
+    } finally {
+      setProtocolLoading(false);
+    }
+  }
   async function calcBound(e:FormEvent) {
     e.preventDefault();setError("");
     try{const d=await request("/api/security/false-accept-bound",{f_max:fmax,repetitions:lambda});setBound(d.upper_bound);}
