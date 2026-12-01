@@ -383,7 +383,7 @@ def qds_phase17_evaluation(payload: QDSAdversarialEvaluationRequest):
 @app.post("/api/qds/run-authenticated")
 def qds_run_authenticated(payload: AuthenticatedQDSRequest):
     try:
-        return run_authenticated_qds(**payload.model_dump())
+        return run_authenticated_qds(\n            state_label=payload.state, security_parameter=payload.security_parameter,\n            seed=payload.seed, attack=payload.attack, attack_stage=payload.attack_stage,\n            measurement_basis=payload.measurement_basis, tamper_sequence=payload.tamper_sequence,\n        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
