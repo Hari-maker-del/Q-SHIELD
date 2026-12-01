@@ -12,6 +12,7 @@ from .adversarial import collective_shared_ancilla_attack, create_authenticated_
 from .density_simulator import run_density_circuit
 from .phase11_lab import run_adversarial_circuit_experiment
 from .phase12_evaluation import run_security_evaluation
+from .phase13_optimization import run_threshold_optimization
 from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
@@ -209,10 +210,30 @@ def security_bound(payload: BoundRequest):
 
 
 
+class Phase13OptimizationRequest(BaseModel):
+    thresholds: list[float] = Field(default_factory=lambda: [0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.98], min_length=2, max_length=20)
+    seeds: list[int] = Field(default_factory=lambda: [20261301, 20261302, 20261303], min_length=1, max_length=10)
+    states: list[str] | None = None
+    measurement_bases: list[str] | None = None
+    attacks: list[str] | None = None
+    stages: list[str] | None = None
+    runs_per_scenario: int = Field(default=5, ge=1, le=30)
+    verification_repetitions: int = Field(default=64, ge=1, le=1000)
+    maximum_false_rejection_rate: float = Field(default=0.05, ge=0, le=1)
+
+
 @app.post("/api/evaluation/phase12")
 def phase12_evaluation(payload: Phase12EvaluationRequest):
     try:
         return run_security_evaluation(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/evaluation/phase13")
+def phase13_optimization(payload: Phase13OptimizationRequest):
+    try:
+        return run_threshold_optimization(**payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
