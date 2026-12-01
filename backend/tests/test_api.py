@@ -43,3 +43,25 @@ def test_qotp_roundtrip_endpoint():
     })
     assert response.status_code == 200
     assert response.json()["status"] == "PASS"
+
+
+
+def test_protocol_honest_run():
+    response = client.post("/api/protocol/run", json={
+        "state": "Y+", "seed": 10, "attack": "none",
+        "verification_repetitions": 64
+    })
+    assert response.status_code == 200
+    assert response.json()["status"] == "ACCEPTED"
+
+
+def test_protocol_attack_catalog():
+    response = client.get("/api/protocol/attacks")
+    assert response.status_code == 200
+    assert "bit_flip" in response.json()["attacks"]
+    assert "trent_to_bob" in response.json()["stages"]
+
+
+def test_protocol_invalid_attack_rejected():
+    response = client.post("/api/protocol/run", json={"attack": "not_an_attack"})
+    assert response.status_code == 400
