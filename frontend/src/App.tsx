@@ -466,8 +466,8 @@ export default function App() {
             <div className="metrics">
               <Metric label="HONEST FALSE REJECTION" value={pct(phase17Result.honest_baseline.false_rejection_rate)} note={phase17Result.honest_baseline.rejected+"/"+phase17Result.honest_baseline.trials+" rejected · 95% Wilson CI "+phase17Result.honest_baseline.false_rejection_rate_wilson_95ci.map(pct).join("–")}/>
               <Metric label="QUANTUM FALSE ACCEPTANCE" value={pct(phase17Result.quantum_channel_attacks.false_acceptance_rate)} note={phase17Result.quantum_channel_attacks.accepted+"/"+phase17Result.quantum_channel_attacks.trials+" accepted · 95% Wilson CI "+phase17Result.quantum_channel_attacks.false_acceptance_rate_wilson_95ci.map(pct).join("–")}/>
-              <Metric label="QUANTUM ATTACK DETECTION" value={pct(phase17Result.quantum_channel_attacks.detection_rate)} note={phase17Result.quantum_channel_attacks.rejected+"/"+phase17Result.quantum_channel_attacks.trials+" rejected"/>
-              <Metric label="CONTROL-PLANE BYPASS" value={pct(phase17Result.classical_control_attacks.bypass_rate)} note={phase17Result.classical_control_attacks.accepted+"/"+phase17Result.classical_control_attacks.trials+" bypasses · HMAC fixture"/>
+              <Metric label="QUANTUM ATTACK DETECTION" value={pct(phase17Result.quantum_channel_attacks.detection_rate)} note={phase17Result.quantum_channel_attacks.rejected+"/"+phase17Result.quantum_channel_attacks.trials+" rejected"}/>
+              <Metric label="CONTROL-PLANE BYPASS" value={pct(phase17Result.classical_control_attacks.bypass_rate)} note={phase17Result.classical_control_attacks.accepted+"/"+phase17Result.classical_control_attacks.trials+" bypasses · HMAC fixture"}/>
             </div>
             <div className="analyst"><small>QUANTUM ATTACK RESULTS · FALSE ACCEPTANCE BY ATTACK / STAGE / STATE</small>
               <div className="history">
