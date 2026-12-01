@@ -309,3 +309,26 @@ def test_phase_d_density_endpoint_returns_cptp_scenarios():
     assert body["phase"] == "D"
     assert body["configuration"]["scenario_count"] == 1
     assert body["scenarios"][0]["trace"] == pytest.approx(1.0)
+
+
+def test_phase_e_multihop_correlated_endpoint():
+    response = client.post("/api/evaluation/qds-phase19-multihop", json={
+        "states": ["X+"], "channels": ["phase_damping"],
+        "probabilities": [0.1, 0.2, 0.3],
+        "first_state": "X+", "second_state": "Y+", "seed": 91
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["phase"] == "E"
+    assert body["configuration"]["single_signal_scenario_count"] == 1
+    assert body["configuration"]["correlated_two_signal_scenario_count"] == 1
+    assert body["authentication_interface"]["signature_verified"] is True
+    assert body["authentication_interface"]["tamper_rejected"] is True
+
+
+def test_phase_e_invalid_channel_probability_count_rejected():
+    response = client.post("/api/evaluation/qds-phase19-multihop", json={
+        "states": ["X+"], "channels": ["phase_damping"],
+        "probabilities": [0.1, 0.2]
+    })
+    assert response.status_code == 422
