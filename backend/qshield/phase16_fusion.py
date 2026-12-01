@@ -10,7 +10,7 @@ from .phase12_evaluation import run_security_evaluation
 
 def _measure(attack: str, threshold: float, seeds: list[int], *, states: list[str],
              measurement_bases: list[str], stages: list[str], runs_per_scenario: int,
-             verification_repetitions: int) -> dict[str, Any]:
+             verification_repetitions: int, false_accept_cost: float) -> dict[str, Any]:
     honest = attacked = false_rejects = false_accepts = 0
     for seed in seeds:
         result = run_security_evaluation(
@@ -27,10 +27,10 @@ def _measure(attack: str, threshold: float, seeds: list[int], *, states: list[st
     return {"honest_trials": honest, "attack_trials": attacked,
             "false_rejections": false_rejects, "false_acceptances": false_accepts,
             "false_rejection_rate": frr, "false_acceptance_rate": far,
-            "utility_cost": 3.0 * far + frr}
+            "utility_cost": false_accept_cost * far + frr}
 
 
-def _aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
+def _aggregate(rows: list[dict[str, Any]], false_accept_cost: float) -> dict[str, Any]:
     honest = sum(x["honest_trials"] for x in rows)
     attacked = sum(x["attack_trials"] for x in rows)
     rejects = sum(x["false_rejections"] for x in rows)
@@ -40,7 +40,7 @@ def _aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return {"honest_trials": honest, "attack_trials": attacked,
             "false_rejections": rejects, "false_acceptances": accepts,
             "false_rejection_rate": frr, "false_acceptance_rate": far,
-            "utility_cost": 3.0 * far + frr}
+            "utility_cost": false_accept_cost * far + frr}
 
 
 def run_intelligence_fusion(
@@ -144,9 +144,9 @@ def run_intelligence_fusion(
             "intelligence_guided_threshold": selected,
             "static": static, "adaptive": adaptive, "intelligence_guided": fused,
         })
-    static_total = _aggregate(static_rows)
-    adaptive_total = _aggregate(adaptive_rows)
-    fused_total = _aggregate(fused_rows)
+    static_total = _aggregate(static_rows, false_accept_cost)
+    adaptive_total = _aggregate(adaptive_rows, false_accept_cost)
+    fused_total = _aggregate(fused_rows, false_accept_cost)
     return {
         "phase": 16,
         "title": "Quantum threat-intelligence fusion and confidence-aware defense",
