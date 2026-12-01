@@ -276,3 +276,36 @@ def test_phase13_threshold_optimization_endpoint():
 def test_phase13_invalid_thresholds_return_400():
     response = client.post("/api/evaluation/phase13", json={"thresholds": [0.5, 0.9]})
     assert response.status_code == 400
+
+
+def test_phase_d_authenticated_qds_endpoint_accepts_honest_transcript():
+    response = client.post("/api/qds/run-authenticated", json={
+        "state": "Y+", "security_parameter": 2, "seed": 73
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["authenticated_transcript"]["accepted"] is True
+    assert body["accepted"] is True
+
+
+def test_phase_d_authenticated_qds_endpoint_rejects_transcript_tampering():
+    response = client.post("/api/qds/run-authenticated", json={
+        "state": "X+", "security_parameter": 2, "seed": 74,
+        "tamper_sequence": 0
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "REJECTED_AUTHENTICATION"
+    assert body["accepted"] is False
+
+
+def test_phase_d_density_endpoint_returns_cptp_scenarios():
+    response = client.post("/api/evaluation/qds-phase18-density", json={
+        "states": ["X+"], "channels": ["amplitude_damping"],
+        "stages": ["alice_to_bob"], "probability": 0.2
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["phase"] == "D"
+    assert body["configuration"]["scenario_count"] == 1
+    assert body["scenarios"][0]["trace"] == pytest.approx(1.0)
