@@ -160,20 +160,21 @@ def _apply_attack(
 
 
 def _swap_test(
-    received: np.ndarray, reference: np.ndarray, repetitions: int,
-    rng: np.random.Generator,
+    received: np.ndarray, reference: np.ndarray, rng: np.random.Generator,
 ) -> dict[str, Any]:
     state_fidelity = fidelity(received, reference)
     p_equal = (1.0 + state_fidelity) / 2.0
-    equal_count = int(rng.binomial(repetitions, p_equal))
-    # The cited construction accepts only if all repeated swap tests pass.
+    # One physical swap-test shot per paired physical copy. The protocol
+    # consumes lambda independent copy pairs; it does not repeat lambda shots
+    # on each pair (which would incorrectly square the security exponent).
+    equal = int(rng.binomial(1, p_equal))
     return {
-        "accepted": equal_count == repetitions,
-        "equal_count": equal_count,
-        "repetitions": repetitions,
-        "equal_fraction": equal_count / repetitions,
+        "accepted": equal == 1,
+        "equal_count": equal,
+        "repetitions": 1,
+        "equal_fraction": float(equal),
         "ideal_equal_probability": p_equal,
-        "all_pass_probability": p_equal ** repetitions,
+        "all_pass_probability": p_equal,
         "state_fidelity": state_fidelity,
     }
 
@@ -265,7 +266,7 @@ def run_teleportation_qds(
     # against the independently QOTP-protected p3 reference copies.
     trent_indices = rng.choice(2 * lam + 1, size=lam, replace=False).tolist()
     trent_tests = [
-        _swap_test(trent_recovered[index], p3_references[position], lam, rng)
+        _swap_test(trent_recovered[index], p3_references[position], rng)
         for position, index in enumerate(trent_indices)
     ]
     if not all(test["accepted"] for test in trent_tests):
@@ -304,7 +305,7 @@ def run_teleportation_qds(
     # S7: Bob selects lambda of lambda+1 recovered copies and compares to p2.
     bob_indices = rng.choice(lam + 1, size=lam, replace=False).tolist()
     bob_tests = [
-        _swap_test(bob_recovered[index], p2_references[position], lam, rng)
+        _swap_test(bob_recovered[index], p2_references[position], rng)
         for position, index in enumerate(bob_indices)
     ]
     accepted = all(test["accepted"] for test in bob_tests)
@@ -351,9 +352,11 @@ def _result(
         "rejection_stage": rejection_stage,
         "verification": {
             "trent": {"tests": len(trent_tests), "passed": trent_passes,
-                      "all_passed": bool(trent_tests) and trent_passes == len(trent_tests)},
+                      "all_passed": bool(trent_tests) and trent_passes == len(trent_tests),
+                      "joint_ideal_acceptance_probability": float(np.prod([x["ideal_equal_probability"] for x in trent_tests])) if trent_tests else 0.0},
             "bob": {"tests": len(bob_tests), "passed": bob_passes,
-                    "all_passed": bool(bob_tests) and bob_passes == len(bob_tests)},
+                    "all_passed": bool(bob_tests) and bob_passes == len(bob_tests),
+                    "joint_ideal_acceptance_probability": float(np.prod([x["ideal_equal_probability"] for x in bob_tests])) if bob_tests else 0.0},
         },
         "swap_test_results": {"trent": trent_tests, "bob": bob_tests},
         "teleportation_metadata_checks": {
