@@ -165,7 +165,7 @@ def run_adversarial_circuit_experiment(
         "total_qubits_including_probe": total_qubits,
         "attack_position": attack_position,
         "attack_target": attack_target,
-        "attack_strength": attack_strength,
+        "attack_strength": None if attack_type == "entangling_probe" else attack_strength,
         "repetitions": n,
         "seed": seed,
         "detection_threshold": detection_threshold,
