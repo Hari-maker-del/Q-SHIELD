@@ -9,7 +9,8 @@ from .attacks import ATTACKS, run_attack
 from .protocol import PROTOCOL_ATTACKS, run_protocol
 from .statistics import binomial_acceptance_probability
 from .adversarial import collective_shared_ancilla_attack, create_authenticated_packet, entangling_ancilla_attack, verify_packet_once
-from .density_simulator import run_density_circuit\nfrom .phase11_lab import run_adversarial_circuit_experiment
+from .density_simulator import run_density_circuit
+from .phase11_lab import run_adversarial_circuit_experiment
 from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
