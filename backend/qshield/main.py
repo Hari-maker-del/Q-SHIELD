@@ -69,6 +69,19 @@ class DensityCircuitRequest(BaseModel):
     seed: int = 42
 
 
+class AdversarialCircuitRequest(BaseModel):
+    signal_qubits: int = Field(default=2, ge=1, le=6)
+    initial_labels: list[str] = Field(default_factory=lambda: ["X+", "Z+"], min_length=1, max_length=6)
+    operations: list[dict[str, Any]] = Field(default_factory=list, max_length=60)
+    attack_type: str = "entangling_probe"
+    attack_position: int = Field(default=0, ge=0, le=60)
+    attack_target: int = Field(default=0, ge=0, le=5)
+    attack_strength: float = Field(default=0.2, ge=0, le=6.283185307179586)
+    repetitions: int = Field(default=20, ge=1, le=200)
+    detection_threshold: float = Field(default=0.95, gt=0.5, le=1)
+    seed: int = 2026
+
+
 class EntanglingAttackRequest(BaseModel):
     state: str = "X+"
     seed: int = 7
