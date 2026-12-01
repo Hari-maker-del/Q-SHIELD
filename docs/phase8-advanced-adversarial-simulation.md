@@ -87,3 +87,20 @@ A separate continuous-variable QDS construction proves security against general 
 ## Conclusion
 
 Phase 8 adds meaningful new attack experiments and protocol-integrity mechanics, but the system remains a research simulator. A successful test demonstrates only the tested implementation path and assumptions; it is not a proof of quantum-signature security.
+
+
+## Transcript replay-state correction
+
+The HTTP verification endpoint now retains a verifier per session in a bounded,
+thread-safe in-process store. A valid sequence-0 packet establishes the session;
+subsequent packets must use the next sequence number, and duplicate or
+out-of-order packets are rejected. The session is bound to the first accepted
+key fingerprint and expires after 30 minutes of inactivity.
+
+**Important deployment limitation:** this state is process-local and volatile.
+A process restart clears it, and separate workers or service instances do not
+share it. The endpoint is still a demonstration, not production replay
+protection. Production use requires an atomic, durable shared store (for
+example, a database transaction or Redis Lua operation) and a proper key
+management/authentication design. The demo key is still supplied in the
+request body and must never be a real production secret.
