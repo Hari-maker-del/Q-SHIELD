@@ -30,6 +30,13 @@ type ProtocolResult = {
   bob_verification:{accepted:boolean;state_fidelity:number;equal_fraction:number;equal_count:number;repetitions:number}|null;
   teleportation_fidelities:number[];event_log:{step:number;actor:string;event:string}[];limitations:string[];
 };
+type QDSResult = {
+  protocol:string;state:string;security_parameter:number;status:string;accepted:boolean;rejection_stage:string|null;
+  verification:{trent:{tests:number;passed:number;all_passed:boolean;joint_ideal_acceptance_probability:number};bob:{tests:number;passed:number;all_passed:boolean;joint_ideal_acceptance_probability:number}};
+  resources:{message_qubit_copies_prepared:number;bell_pairs_consumed:number;teleportation_hops:number;swap_tests:number;fresh_qotp_key_bits_simulated:number;key_schedule_note:string};
+  teleportation_metadata_checks:{all_consistent:boolean};teleportation_fidelities:number[];
+  assumptions_and_limitations:string[];
+};
 const pct = (v:number) => (v*100).toFixed(1)+"%";
 
 function Metric({label,value,note}:{label:string;value:string;note:string}) {
@@ -47,6 +54,8 @@ export default function App() {
   const [qLoading,setQLoading]=useState(false),[fmax,setFmax]=useState(.1),[lambda,setLambda]=useState(64),[bound,setBound]=useState<number|null>(null);
   const [protocolAttack,setProtocolAttack]=useState("none"),[protocolStage,setProtocolStage]=useState("alice_to_bob");
   const [protocolProbability,setProtocolProbability]=useState(1),[protocolResult,setProtocolResult]=useState<ProtocolResult|null>(null),[protocolLoading,setProtocolLoading]=useState(false);
+  const [qdsLambda,setQdsLambda]=useState(4),[qdsAttack,setQdsAttack]=useState("none"),[qdsStage,setQdsStage]=useState("alice_to_bob");
+  const [qdsResult,setQdsResult]=useState<QDSResult|null>(null),[qdsLoading,setQdsLoading]=useState(false);
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
   const [phase12Result,setPhase12Result]=useState<Phase12Result|null>(null),[phase12Loading,setPhase12Loading]=useState(false);
   const [phase13Result,setPhase13Result]=useState<Phase13Result|null>(null),[phase13Loading,setPhase13Loading]=useState(false);
@@ -103,6 +112,17 @@ export default function App() {
     } finally {
       setProtocolLoading(false);
     }
+  }
+  async function runQDS(e:FormEvent) {
+    e.preventDefault();setQdsLoading(true);setError("");
+    try {
+      const d=await request("/api/qds/run",{
+        state,security_parameter:qdsLambda,seed,attack:qdsAttack,
+        attack_stage:qdsStage,measurement_basis:basis
+      }) as QDSResult;
+      setQdsResult(d);
+    } catch(err) {setError(err instanceof Error?err.message:"QDS protocol simulation failed");}
+    finally {setQdsLoading(false);}
   }
   async function runPhase12() {
     setPhase12Loading(true);setError("");
@@ -162,7 +182,7 @@ export default function App() {
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["phase12","Security evaluation","07"],["phase13","Threshold optimizer","08"],["phase14","Adaptive defense","09"],["phase15","Threat intelligence","10"],["phase16","Defense fusion","11"],["security","Security bounds","12"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Legacy protocol demo","06"],["qds","Teleportation QDS","07"],["phase12","Security evaluation","08"],["phase13","Threshold optimizer","09"],["phase14","Adaptive defense","10"],["phase15","Threat intelligence","11"],["phase16","Defense fusion","12"],["security","Security bounds","13"]];
 
   function addGate(name:string, targets:number[]) {
     setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
@@ -366,6 +386,43 @@ export default function App() {
             </>:<div className="empty"><div>⇄</div><b>No protocol run yet</b><p>Execute the honest flow first, then inject attacks at each transfer boundary to observe where verification rejects.</p></div>}
           </div>
         </div>
+      </section>
+
+
+      <section id="qds" className="section">
+        <div className="section-head"><div><small>07 / PHASE B · PUBLISHED TELEPORTATION-QOTP CONSTRUCTION</small><h2>Teleportation-based QDS protocol</h2></div><label>ALICE → BOB → TRENT → BOB</label></div>
+        <div className="tools-grid">
+          <form className="panel tool" onSubmit={runQDS}>
+            <div className="panel-head"><div><small>ARBITRATED QDS SIMULATOR</small><h3>Configure protocol execution</h3></div><span className="glyph">⇄</span></div>
+            <p>Logical single-qubit-message model based on Xu et al. (Entropy, 2026). Trent and Bob each perform λ one-shot swap tests; all selected tests must pass.</p>
+            <label>MESSAGE STATE</label><select value={state} onChange={e=>setState(e.target.value)}>{STATES.map(s=><option key={s}>{s}</option>)}</select>
+            <label>SECURITY PARAMETER · λ</label><input type="number" min="1" max="16" value={qdsLambda} onChange={e=>setQdsLambda(Math.max(1,Math.min(16,+e.target.value)))}/>
+            <label>CHANNEL ATTACK</label><select value={qdsAttack} onChange={e=>setQdsAttack(e.target.value)}>{[["none","Honest execution"],["bit_flip","Bit flip (Pauli X)"],["phase_flip","Phase flip (Pauli Z)"],["depolarizing","Random Pauli"],["amplitude_damping","Amplitude damping"],["intercept_resend","Intercept and resend"],["forgery","Random-state substitution"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+            <label>ATTACK STAGE</label><select value={qdsStage} onChange={e=>setQdsStage(e.target.value)}><option value="alice_to_bob">Alice → Bob</option><option value="bob_to_trent">Bob → Trent</option><option value="trent_to_bob">Trent → Bob</option></select>
+            <label>INTERCEPT / RESEND BASIS</label><select value={basis} onChange={e=>setBasis(e.target.value)}><option>X</option><option>Y</option><option>Z</option></select>
+            <label>REPRODUCIBLE RANDOM SEED</label><input type="number" value={seed} onChange={e=>setSeed(+e.target.value)}/>
+            <div className="hint"><b>i</b><span>Fresh seeded keys model an ideal pre-shared key pool. QKD and authenticated classical channels are not implemented. This is a research simulation, not production cryptography.</span></div>
+            <button className="primary" disabled={!online||qdsLoading}>{qdsLoading?"Executing QDS protocol…":"Run teleportation QDS ↗"}</button>
+          </form>
+          <div className="panel tool protocol-result">
+            <div className="panel-head"><div><small>QDS VERIFICATION OUTCOME</small><h3>{qdsResult?qdsResult.status:"Awaiting execution"}</h3></div><span className="chip">{qdsResult?(qdsResult.accepted?"ACCEPTED":"REJECTED"):"NO RUN"}</span></div>
+            {qdsResult?<>
+              <div className="protocol-checks">
+                <div><small>TRENT · INTERMEDIATE CHECK</small><b className={qdsResult.verification.trent.all_passed?"good":"bad"}>{qdsResult.verification.trent.passed}/{qdsResult.verification.trent.tests} PASSED</b><span>Joint ideal pass probability {qdsResult.verification.trent.joint_ideal_acceptance_probability.toExponential(3)}</span></div>
+                <div><small>BOB · FINAL CHECK</small><b className={qdsResult.verification.bob.all_passed?"good":"bad"}>{qdsResult.verification.bob.passed}/{qdsResult.verification.bob.tests} PASSED</b><span>Joint ideal pass probability {qdsResult.verification.bob.joint_ideal_acceptance_probability.toExponential(3)}</span></div>
+              </div>
+              <div className="stats">
+                <div><small>MESSAGE COPIES</small><b>{qdsResult.resources.message_qubit_copies_prepared}</b></div>
+                <div><small>BELL PAIRS</small><b>{qdsResult.resources.bell_pairs_consumed}</b></div>
+                <div><small>TELEPORTATIONS</small><b>{qdsResult.resources.teleportation_hops}</b></div>
+                <div><small>SWAP TEST SHOTS</small><b>{qdsResult.resources.swap_tests}</b></div>
+              </div>
+              <div className="analyst"><small>TELEPORTATION METADATA</small><p>{qdsResult.teleportation_metadata_checks.all_consistent?"All encrypted Bell-outcome records matched the decrypted Bell measurements.":"One or more teleportation metadata checks failed."}</p><span>Teleportation recovery fidelities: {qdsResult.teleportation_fidelities.map(v=>v.toFixed(6)).join(" · ")}</span></div>
+              <div className="notice"><b>SIMULATION ASSUMPTIONS</b><span>{qdsResult.assumptions_and_limitations.join(" ")}</span></div>
+            </>:<div className="empty"><div>⇄</div><b>No QDS execution yet</b><p>Run the honest protocol first. Then test channel attacks across the three teleportation stages and compare verifier outcomes.</p></div>}
+          </div>
+        </div>
+        {error&&<div className="error" role="alert">{error}</div>}
       </section>
 
       <section id="phase12" className="section">
