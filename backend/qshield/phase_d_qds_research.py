@@ -98,9 +98,9 @@ def run_density_channel_evaluation(
     probability: float = 0.15,
 ) -> dict[str, Any]:
     """Evaluate exact one-qubit CPTP noise maps on density matrices."""
-    selected_states = list(states or STATES)
-    selected_channels = list(channels or CHANNELS)
-    selected_stages = list(stages or STAGES)
+    selected_states = list(STATES if states is None else states)
+    selected_channels = list(CHANNELS if channels is None else channels)
+    selected_stages = list(STAGES if stages is None else stages)
     if not selected_states or any(item not in STATES for item in selected_states):
         raise ValueError(f"states must be selected from: {', '.join(STATES)}")
     if not selected_channels or any(item not in CHANNELS for item in selected_channels):
