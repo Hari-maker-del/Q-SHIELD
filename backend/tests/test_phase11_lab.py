@@ -10,7 +10,7 @@ def test_entangling_probe_reduces_signal_purity_and_correlates_probe():
     )
     assert result["mean_fidelity"] == pytest.approx(0.5)
     assert result["mean_signal_purity"] == pytest.approx(0.5)
-    assert result["mean_signal_probe_mutual_information_bits"] == pytest.approx(1.0)
+    assert result["mean_signal_probe_mutual_information_bits"] == pytest.approx(2.0)
     assert result["detection_rate"] == 1.0
     assert len(result["attacked_joint_density_matrix"]) == 4
 
