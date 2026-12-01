@@ -37,6 +37,14 @@ type QDSResult = {
   teleportation_metadata_checks:{all_consistent:boolean};teleportation_fidelities:number[];
   assumptions_and_limitations:string[];
 };
+type QDSPhase17Result = {
+  phase:number;seed:number;
+  configuration:{states:string[];channel_attacks:string[];control_attacks:string[];stages:string[];runs_per_scenario:number;security_parameter:number;channel_attack_trials:number;honest_trials:number;control_attack_trials:number};
+  honest_baseline:{trials:number;accepted:number;rejected:number;false_rejection_rate:number;false_rejection_rate_wilson_95ci:number[]};
+  quantum_channel_attacks:{trials:number;accepted:number;rejected:number;false_acceptance_rate:number;false_acceptance_rate_wilson_95ci:number[];detection_rate:number;detection_rate_wilson_95ci:number[];scenarios:{attack:string;stage:string;state:string;trials:number;accepted:number;rejected:number;false_accept_rate:number;false_accept_rate_wilson_95ci:number[]}[]};
+  classical_control_attacks:{trials:number;accepted:number;rejected:number;bypass_rate:number;bypass_rate_wilson_95ci:number[];scenarios:{attack:string;trials:number;bypass_rate:number;rejection_reasons:Record<string,number>}[]};
+  interpretation:string;limitations:string[];
+};
 const pct = (v:number) => (v*100).toFixed(1)+"%";
 
 function Metric({label,value,note}:{label:string;value:string;note:string}) {
@@ -56,6 +64,8 @@ export default function App() {
   const [protocolProbability,setProtocolProbability]=useState(1),[protocolResult,setProtocolResult]=useState<ProtocolResult|null>(null),[protocolLoading,setProtocolLoading]=useState(false);
   const [qdsLambda,setQdsLambda]=useState(4),[qdsAttack,setQdsAttack]=useState("none"),[qdsStage,setQdsStage]=useState("alice_to_bob");
   const [qdsResult,setQdsResult]=useState<QDSResult|null>(null),[qdsLoading,setQdsLoading]=useState(false);
+  const [phase17Result,setPhase17Result]=useState<QDSPhase17Result|null>(null),[phase17Loading,setPhase17Loading]=useState(false);
+  const [phase17Runs,setPhase17Runs]=useState(5),[phase17Lambda,setPhase17Lambda]=useState(4);
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
   const [phase12Result,setPhase12Result]=useState<Phase12Result|null>(null),[phase12Loading,setPhase12Loading]=useState(false);
   const [phase13Result,setPhase13Result]=useState<Phase13Result|null>(null),[phase13Loading,setPhase13Loading]=useState(false);
@@ -124,6 +134,21 @@ export default function App() {
     } catch(err) {setError(err instanceof Error?err.message:"QDS protocol simulation failed");}
     finally {setQdsLoading(false);}
   }
+  async function runPhase17() {
+    setPhase17Loading(true);setError("");
+    try {
+      const d=await request("/api/evaluation/qds-phase17",{
+        states:["Z+","Z-","X+","X-","Y+","Y-"],
+        channel_attacks:["bit_flip","phase_flip","depolarizing","amplitude_damping","intercept_resend","forgery"],
+        control_attacks:["replay","impersonation","unauthorized_verification","transcript_tamper"],
+        stages:["alice_to_bob","bob_to_trent","trent_to_bob"],
+        runs_per_scenario:phase17Runs,security_parameter:phase17Lambda,
+        seed,measurement_basis:basis
+      }) as QDSPhase17Result;
+      setPhase17Result(d);
+    } catch(err) {setError(err instanceof Error?err.message:"Phase 17 evaluation failed");}
+    finally {setPhase17Loading(false);}
+  }
   async function runPhase12() {
     setPhase12Loading(true);setError("");
     try {
@@ -182,7 +207,7 @@ export default function App() {
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Legacy protocol demo","06"],["qds","Teleportation QDS","07"],["phase12","Security evaluation","08"],["phase13","Threshold optimizer","09"],["phase14","Adaptive defense","10"],["phase15","Threat intelligence","11"],["phase16","Defense fusion","12"],["security","Security bounds","13"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Legacy protocol demo","06"],["qds","Teleportation QDS","07"],["phase17","QDS red team","08"],["phase12","Security evaluation","09"],["phase13","Threshold optimizer","10"],["phase14","Adaptive defense","11"],["phase15","Threat intelligence","12"],["phase16","Defense fusion","13"],["security","Security bounds","14"]];
 
   function addGate(name:string, targets:number[]) {
     setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
@@ -423,6 +448,43 @@ export default function App() {
           </div>
         </div>
         {error&&<div className="error" role="alert">{error}</div>}
+      </section>
+
+
+      <section id="phase17" className="section">
+        <div className="section-head"><div><small>08 / PHASE C · QDS RED TEAM EVALUATION</small><h2>Adversarial testing and security metrics</h2></div><label>QUANTUM CHANNEL ≠ CLASSICAL CONTROL</label></div>
+        <div className="panel tool">
+          <div className="panel-head"><div><small>PHASE 17 · REPRODUCIBLE EXPERIMENT MATRIX</small><h3>Evaluate honest, attacked and control-plane populations</h3></div><span className="chip">{phase17Result?"REPORT READY":"READY TO RUN"}</span></div>
+          <p>Runs all six Pauli eigenstates across six quantum-channel attacks and three teleportation boundaries. Replay, impersonation, unauthorized verification and transcript tampering are evaluated separately using an HMAC transcript fixture. These populations are never pooled.</p>
+          <div className="fields">
+            <div><label>RUNS PER SCENARIO</label><input type="number" min="1" max="20" value={phase17Runs} onChange={e=>setPhase17Runs(Math.max(1,Math.min(20,+e.target.value)))}/></div>
+            <div><label>SECURITY PARAMETER · λ</label><input type="number" min="1" max="16" value={phase17Lambda} onChange={e=>setPhase17Lambda(Math.max(1,Math.min(16,+e.target.value)))}/></div>
+          </div>
+          <div className="hint"><b>i</b><span>Default matrix: 6 states × 6 channel attacks × 3 stages, plus honest baseline and separate classical-control tests. Wilson intervals quantify finite-run uncertainty, not cryptographic guarantees.</span></div>
+          <button className="primary" disabled={!online||phase17Loading} onClick={()=>void runPhase17()}>{phase17Loading?"Running QDS attack matrix…":"Run Phase C adversarial evaluation ↗"}</button>
+          {phase17Result&&<>
+            <div className="metrics">
+              <Metric label="HONEST FALSE REJECTION" value={pct(phase17Result.honest_baseline.false_rejection_rate)} note={phase17Result.honest_baseline.rejected+"/"+phase17Result.honest_baseline.trials+" rejected · 95% Wilson CI "+phase17Result.honest_baseline.false_rejection_rate_wilson_95ci.map(pct).join("–")}/>
+              <Metric label="QUANTUM FALSE ACCEPTANCE" value={pct(phase17Result.quantum_channel_attacks.false_acceptance_rate)} note={phase17Result.quantum_channel_attacks.accepted+"/"+phase17Result.quantum_channel_attacks.trials+" accepted · 95% Wilson CI "+phase17Result.quantum_channel_attacks.false_acceptance_rate_wilson_95ci.map(pct).join("–")}/>
+              <Metric label="QUANTUM ATTACK DETECTION" value={pct(phase17Result.quantum_channel_attacks.detection_rate)} note={phase17Result.quantum_channel_attacks.rejected+"/"+phase17Result.quantum_channel_attacks.trials+" rejected"/>
+              <Metric label="CONTROL-PLANE BYPASS" value={pct(phase17Result.classical_control_attacks.bypass_rate)} note={phase17Result.classical_control_attacks.accepted+"/"+phase17Result.classical_control_attacks.trials+" bypasses · HMAC fixture"/>
+            </div>
+            <div className="analyst"><small>QUANTUM ATTACK RESULTS · FALSE ACCEPTANCE BY ATTACK / STAGE / STATE</small>
+              <div className="history">
+                <div className="history-row history-head"><span>ATTACK</span><span>STAGE</span><span>STATE</span><span>FAR</span></div>
+                {phase17Result.quantum_channel_attacks.scenarios.slice().sort((a,b)=>b.false_accept_rate-a.false_accept_rate).slice(0,18).map((row,i)=><div className="history-row" key={row.attack+row.stage+row.state+i}><b>{row.attack.replace(/_/g," ")}</b><span>{row.stage.replace(/_/g," ")}</span><span>{row.state}</span><strong>{pct(row.false_accept_rate)}</strong></div>)}
+              </div>
+            </div>
+            <div className="analyst"><small>CLASSICAL CONTROL-PLANE GUARDS · REPORTED SEPARATELY</small>
+              <div className="history">
+                <div className="history-row history-head"><span>ATTACK</span><span>TRIALS</span><span>BYPASS</span><span>REJECTION REASON</span></div>
+                {phase17Result.classical_control_attacks.scenarios.map(row=><div className="history-row" key={row.attack}><b>{row.attack.replace(/_/g," ")}</b><span>{row.trials}</span><strong>{pct(row.bypass_rate)}</strong><span>{Object.keys(row.rejection_reasons).join(", ")}</span></div>)}
+              </div>
+            </div>
+            <div className="notice"><b>STATISTICAL INTERPRETATION</b><span>{phase17Result.interpretation}</span></div>
+            <div className="notice"><b>MODEL LIMITATIONS</b><span>{phase17Result.limitations.join(" ")}</span></div>
+          </>}
+        </div>
       </section>
 
       <section id="phase12" className="section">
