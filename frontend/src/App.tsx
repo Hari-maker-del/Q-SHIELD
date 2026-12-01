@@ -22,6 +22,7 @@ type Phase11Result = {attack_type:string;signal_qubits:number;attack_position:nu
 type Phase12Result = {phase:number;honest_baseline:{trials:number;false_rejection_rate:number;false_rejection_rate_wilson_95ci:number[]};attacked_population:{trials:number;false_acceptance_rate:number;false_acceptance_rate_wilson_95ci:number[]};ranking:{attack:string;stage:string;trials:number;false_acceptances:number;false_acceptance_rate:number}[];limitations:string[]};
 type Phase13Result = {phase:number;threshold_results:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;balanced_error_rate:number;youden_j:number;false_acceptance_rate_wilson_95ci:number[];false_rejection_rate_wilson_95ci:number[]}[];pareto_thresholds:number[];recommended_threshold:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;balanced_error_rate:number;criterion:string};constrained_recommendation:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;criterion:string}|null;limitations:string[]};
 type Phase14Result = {phase:number;training:{static_threshold:number;adaptive_thresholds:Record<string,number>};holdout:{static_policy:{utility_cost:number;false_acceptance_rate:number;false_rejection_rate:number;attack_trials:number};adaptive_policy:{utility_cost:number;false_acceptance_rate:number;false_rejection_rate:number;attack_trials:number};utility_improvement:number;by_attack:{attack:string;threshold_selected:number;static:{false_acceptance_rate:number;false_rejection_rate:number};adaptive:{false_acceptance_rate:number;false_rejection_rate:number}}[]};limitations:string[]};
+type Phase15Result = {phase:number;detector:{algorithm:string;novelty_threshold:number;training_observations:number;known_holdout_observations:number;unknown_holdout_observations:number};known_attack_classification:{accuracy:number;macro_f1:number;per_class:{label:string;precision:number;recall:number;f1:number;support:number}[]};unknown_attack_detection:{unknown_family:string;unknown_detection_recall:number;known_false_novelty_rate:number;true_unknowns:number;detected_unknowns:number};configuration:{known_training_families:string[];withheld_unknown_family:string};limitations:string[]};
 type ProtocolResult = {
   status:string;accepted:boolean;attack:string;attack_stage:string;attack_applied:boolean;
   rejection_stage:string|null;trent_verification:{accepted:boolean;state_fidelity:number;equal_fraction:number;equal_count:number;repetitions:number}|null;
@@ -49,6 +50,7 @@ export default function App() {
   const [phase12Result,setPhase12Result]=useState<Phase12Result|null>(null),[phase12Loading,setPhase12Loading]=useState(false);
   const [phase13Result,setPhase13Result]=useState<Phase13Result|null>(null),[phase13Loading,setPhase13Loading]=useState(false);
   const [phase14Result,setPhase14Result]=useState<Phase14Result|null>(null),[phase14Loading,setPhase14Loading]=useState(false);
+  const [phase15Result,setPhase15Result]=useState<Phase15Result|null>(null),[phase15Loading,setPhase15Loading]=useState(false);
   const [circuitQubits,setCircuitQubits]=useState(2),[circuitOps,setCircuitOps]=useState<CircuitOp[]>([]);
   const [gateTarget,setGateTarget]=useState(0),[channelProbability,setChannelProbability]=useState(.15),[rotationAngle,setRotationAngle]=useState(1.5708);
   const [circuitResult,setCircuitResult]=useState<CircuitResult|null>(null),[circuitLoading,setCircuitLoading]=useState(false);
@@ -125,12 +127,21 @@ export default function App() {
     } catch(err) {setError(err instanceof Error?err.message:"Phase 14 adaptive defense failed");}
     finally {setPhase14Loading(false);}
   }
+
+  async function runPhase15() {
+    setPhase15Loading(true);setError("");
+    try {
+      const d=await request("/api/evaluation/phase15",{attack_families:["bit_flip","phase_flip","depolarizing","amplitude_damping","intercept_resend","forgery"],unknown_attack:"amplitude_damping",training_seeds:[seed+1501,seed+1502],holdout_seeds:[seed+1511,seed+1512],states:["X+","Y+","Z+"],measurement_bases:["X","Y","Z"],stages:["alice_to_bob","bob_to_trent","trent_to_bob"],runs_per_scenario:1,verification_repetitions:24}) as Phase15Result;
+      setPhase15Result(d);
+    } catch(err) {setError(err instanceof Error?err.message:"Phase 15 threat intelligence failed");}
+    finally {setPhase15Loading(false);}
+  }
   async function calcBound(e:FormEvent) {
     e.preventDefault();setError("");
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["phase12","Security evaluation","07"],["phase13","Threshold optimizer","08"],["phase14","Adaptive defense","09"],["security","Security bounds","10"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["phase12","Security evaluation","07"],["phase13","Threshold optimizer","08"],["phase14","Adaptive defense","09"],["phase15","Threat intelligence","10"],["security","Security bounds","11"]];
 
   function addGate(name:string, targets:number[]) {
     setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
@@ -401,6 +412,31 @@ export default function App() {
             </div>
             <div className="notice"><b>POLICY INTERPRETATION</b><span>Adaptive policy selects thresholds by known attack label. A positive utility improvement favors the adaptive policy under the configured cost ratio; negative means the static baseline performed better on these held-out runs.</span></div>
             <div className="notice"><b>LIMITATIONS</b><span>{phase14Result.limitations.join(" ")}</span></div>
+          </>}
+        </div>
+      </section>
+
+      <section id="phase15" className="section">
+        <div className="section-head"><div><small>10 / PHASE 15 · THREAT INTELLIGENCE</small><h2>Unknown-attack detection</h2></div><label>HELD-OUT NOVELTY TEST</label></div>
+        <div className="panel tool">
+          <div className="panel-head"><div><small>BEHAVIORAL CLASSIFICATION</small><h3>Classify known attacks and flag withheld families</h3></div><span className="chip">{phase15Result?"EVALUATION COMPLETE":"READY TO RUN"}</span></div>
+          <p>Trains transparent nearest-centroid signatures on aggregate verifier outcomes and protocol context. Amplitude damping is withheld from training and evaluated only on separate seeds. The model receives no attack label as an input feature.</p>
+          <button className="primary" disabled={!online||phase15Loading} onClick={()=>void runPhase15()}>{phase15Loading?"Training detector and testing withheld family…":"Run threat-intelligence evaluation ↗"}</button>
+          {phase15Result&&<>
+            <div className="metrics">
+              <Metric label="KNOWN ATTACK ACCURACY" value={pct(phase15Result.known_attack_classification.accuracy)} note={phase15Result.known_attack_classification.samples+" held-out known observations"}/>
+              <Metric label="KNOWN MACRO F1" value={phase15Result.known_attack_classification.macro_f1.toFixed(3)} note="Unweighted class average"/>
+              <Metric label="UNKNOWN DETECTION RECALL" value={pct(phase15Result.unknown_attack_detection.unknown_detection_recall)} note={phase15Result.unknown_attack_detection.detected_unknowns+"/"+phase15Result.unknown_attack_detection.true_unknowns+" withheld observations flagged"}/>
+              <Metric label="KNOWN FALSE-NOVELTY RATE" value={pct(phase15Result.unknown_attack_detection.known_false_novelty_rate)} note="Known observations incorrectly flagged"/>
+            </div>
+            <div className="analyst"><small>KNOWN-FAMILY CLASSIFICATION · PRECISION / RECALL / F1</small>
+              <div className="history">
+                <div className="history-row history-head"><span>ATTACK FAMILY</span><span>PRECISION</span><span>RECALL</span><span>F1</span></div>
+                {phase15Result.known_attack_classification.per_class.map(row=><div className="history-row" key={row.label}><b>{row.label.replace(/_/g," ")}</b><span>{pct(row.precision)}</span><span>{pct(row.recall)}</span><span>{row.f1.toFixed(3)}</span></div>)}
+              </div>
+            </div>
+            <div className="notice"><b>WITHHELD FAMILY</b><span>{phase15Result.unknown_attack_detection.unknown_family.replace(/_/g," ")} was excluded from centroid training and novelty-threshold calibration. The novelty threshold was {phase15Result.detector.novelty_threshold.toFixed(4)}.</span></div>
+            <div className="notice"><b>LIMITATIONS</b><span>{phase15Result.limitations.join(" ")}</span></div>
           </>}
         </div>
       </section>
