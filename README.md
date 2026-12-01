@@ -10,7 +10,7 @@ Q-SHIELD is a software-based research prototype for exploring quantum-state veri
 
 - **Frontend:** React, TypeScript, Vite
 - **Backend:** Python, FastAPI, Pydantic
-- **Quantum simulation:** NumPy single-qubit state-vector model
+- **Quantum simulation:** NumPy single-qubit state-vector and bounded multi-qubit density-matrix models
 - **Testing:** pytest and GitHub Actions
 - **Visualization:** Native responsive dashboard metrics and charts
 
@@ -132,9 +132,10 @@ npm run preview
 | POST | `/api/security/false-accept-bound` | All-equal theoretical bound under stated assumptions |
 | POST | `/api/security/false-accept-probability` | Exact threshold-aware binomial false-accept probability |
 
-Phase 6 and Phase 7 reproducible reports are generated as GitHub Actions artifacts.
+Phase 6–9 reproducible reports are generated as GitHub Actions artifacts.
 | GET | `/api/protocol/attacks` | Protocol attack catalogue and injection stages |
 | POST | `/api/protocol/run` | End-to-end Alice–Bob–Trent protocol simulation |
+| POST | `/api/simulator/density/run` | Execute a bounded multi-qubit density-matrix circuit |
 
 ## Mathematical model
 
@@ -152,7 +153,7 @@ Under the repeated-independent-test assumptions of the reference model:
 
 This is not a universal security guarantee. Applicability depends on protocol details, state assumptions, adversary capabilities, and independence conditions.
 
-## End-to-end protocol simulator\n\nThe initial single-qubit arbitrated-signature demonstration models Alice preparing independent copies from a known state description, teleporting a message to Bob, Bob relaying it to Trent, Trent decrypting a QOTP-protected reference and performing a statistical comparison, and Bob performing a final comparison after Trent returns the checked state. Attacks can be injected at each transfer boundary. Replay and impersonation are abstract guard demonstrations. See [docs/protocol-workflow.md](docs/protocol-workflow.md). The validation methodology and report generation are documented in [docs/phase6-validation.md](docs/phase6-validation.md). Phase 7 research benchmarks and security-gap analysis are documented in [docs/phase7-research-evaluation.md](docs/phase7-research-evaluation.md).\n\n## Assumptions and limitations
+## End-to-end protocol simulator\n\nThe initial single-qubit arbitrated-signature demonstration models Alice preparing independent copies from a known state description, teleporting a message to Bob, Bob relaying it to Trent, Trent decrypting a QOTP-protected reference and performing a statistical comparison, and Bob performing a final comparison after Trent returns the checked state. Attacks can be injected at each transfer boundary. Replay and impersonation are abstract guard demonstrations. See [docs/protocol-workflow.md](docs/protocol-workflow.md). The validation methodology and report generation are documented in [docs/phase6-validation.md](docs/phase6-validation.md). Phase 7 research benchmarks and security-gap analysis are documented in [docs/phase7-research-evaluation.md](docs/phase7-research-evaluation.md). Phase 8 attack labs are documented in [docs/phase8-advanced-adversarial-simulation.md](docs/phase8-advanced-adversarial-simulation.md). Phase 9 density-matrix simulation is documented in [docs/phase9-density-matrix-simulator.md](docs/phase9-density-matrix-simulator.md).\n\n## Assumptions and limitations
 
 - Idealized single-qubit simulator; no physical quantum hardware or channel.
 - No real QKD or hardware-backed key generation.
@@ -172,6 +173,8 @@ This is not a universal security guarantee. Applicability depends on protocol de
 - [x] Phase 5 — Initial end-to-end Alice–Bob–Trent signature workflow
 - [x] Phase 6 — Initial reproducible validation harness, attack/protocol matrices, and threshold-aware statistical analysis
 - [x] Phase 7 — Analytic theory-vs-simulation benchmarks, published resource scaling, and explicit threat-coverage evaluation
+- [x] Phase 8 — Bounded entangling/collective-ancilla experiments and authenticated transcript demonstration
+- [x] Phase 9 — Bounded multi-qubit density-matrix simulator, CPTP noise channels, measurement and entropy
 - [ ] Independent formal security analysis and physical/noisy hardware validation
 
 ## License
