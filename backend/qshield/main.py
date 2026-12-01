@@ -12,6 +12,7 @@ from .qds_protocol import (
     SUPPORTED_ATTACKS as QDS_ATTACKS,
     run_teleportation_qds,
 )
+from .phase_d_qds_research import run_authenticated_qds, run_density_channel_evaluation
 from .phase17_qds_evaluation import (
     CHANNEL_ATTACKS as QDS_CHANNEL_ATTACKS,
     CONTROL_ATTACKS as QDS_CONTROL_ATTACKS,
@@ -168,6 +169,23 @@ class QDSAdversarialEvaluationRequest(BaseModel):
     security_parameter: int = Field(default=4, ge=1, le=16)
     seed: int = 20261201
     measurement_basis: str = "Z"
+
+
+class AuthenticatedQDSRequest(BaseModel):
+    state: str = "Y+"
+    security_parameter: int = Field(default=4, ge=1, le=16)
+    seed: int = 20261201
+    attack: str = "none"
+    attack_stage: str = "alice_to_bob"
+    measurement_basis: str = "Z"
+    tamper_sequence: int | None = Field(default=None, ge=0)
+
+
+class QDSDensityEvaluationRequest(BaseModel):
+    states: list[str] = Field(default_factory=lambda: ["Z+", "Z-", "X+", "X-", "Y+", "Y-"], min_length=1, max_length=6)
+    channels: list[str] = Field(default_factory=lambda: ["bit_flip", "phase_flip", "depolarizing", "amplitude_damping", "phase_damping"], min_length=1, max_length=5)
+    stages: list[str] = Field(default_factory=lambda: ["alice_to_bob", "bob_to_trent", "trent_to_bob"], min_length=1, max_length=3)
+    probability: float = Field(default=0.15, ge=0, le=1)
 
 
 @app.get("/api/health")
@@ -358,6 +376,22 @@ def qds_run(payload: QDSProtocolRequest):
 def qds_phase17_evaluation(payload: QDSAdversarialEvaluationRequest):
     try:
         return run_qds_adversarial_evaluation(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/qds/run-authenticated")
+def qds_run_authenticated(payload: AuthenticatedQDSRequest):
+    try:
+        return run_authenticated_qds(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/evaluation/qds-phase18-density")
+def qds_phase18_density(payload: QDSDensityEvaluationRequest):
+    try:
+        return run_density_channel_evaluation(**payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
