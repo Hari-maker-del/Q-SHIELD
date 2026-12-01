@@ -81,6 +81,42 @@ def test_teleportation_qds_security_parameter_bounds():
     })
     assert response.status_code == 422
 
+
+def test_phase17_qds_evaluation_endpoint_separates_attack_populations():
+    response = client.post("/api/evaluation/qds-phase17", json={
+        "states": ["X+"],
+        "channel_attacks": ["bit_flip"],
+        "control_attacks": ["replay", "impersonation"],
+        "stages": ["alice_to_bob"],
+        "runs_per_scenario": 1,
+        "security_parameter": 2,
+        "seed": 92
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["phase"] == 17
+    assert body["honest_baseline"]["trials"] == 1
+    assert body["quantum_channel_attacks"]["trials"] == 1
+    assert body["classical_control_attacks"]["trials"] == 2
+    assert body["classical_control_attacks"]["bypass_count"] == 0
+
+
+def test_phase17_qds_evaluation_catalog_endpoint():
+    response = client.get("/api/qds/evaluation-catalog")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["populations_are_separate"] is True
+    assert "transcript_tamper" in body["control_attacks"]
+
+
+def test_phase17_qds_evaluation_rejects_unknown_attack():
+    response = client.post("/api/evaluation/qds-phase17", json={
+        "states": ["X+"], "channel_attacks": ["replay"],
+        "control_attacks": ["replay"], "stages": ["alice_to_bob"],
+        "runs_per_scenario": 1, "security_parameter": 1
+    })
+    assert response.status_code == 400
+
 def test_protocol_honest_run():
     response = client.post("/api/protocol/run", json={
         "state": "Y+", "seed": 10, "attack": "none",
@@ -240,3 +276,59 @@ def test_phase13_threshold_optimization_endpoint():
 def test_phase13_invalid_thresholds_return_400():
     response = client.post("/api/evaluation/phase13", json={"thresholds": [0.5, 0.9]})
     assert response.status_code == 400
+
+
+def test_phase_d_authenticated_qds_endpoint_accepts_honest_transcript():
+    response = client.post("/api/qds/run-authenticated", json={
+        "state": "Y+", "security_parameter": 2, "seed": 73
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["authenticated_transcript"]["accepted"] is True
+    assert body["accepted"] is True
+
+
+def test_phase_d_authenticated_qds_endpoint_rejects_transcript_tampering():
+    response = client.post("/api/qds/run-authenticated", json={
+        "state": "X+", "security_parameter": 2, "seed": 74,
+        "tamper_sequence": 0
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "REJECTED_AUTHENTICATION"
+    assert body["accepted"] is False
+
+
+def test_phase_d_density_endpoint_returns_cptp_scenarios():
+    response = client.post("/api/evaluation/qds-phase18-density", json={
+        "states": ["X+"], "channels": ["amplitude_damping"],
+        "stages": ["alice_to_bob"], "probability": 0.2
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["phase"] == "D"
+    assert body["configuration"]["scenario_count"] == 1
+    assert body["scenarios"][0]["trace"] == pytest.approx(1.0)
+
+
+def test_phase_e_multihop_correlated_endpoint():
+    response = client.post("/api/evaluation/qds-phase19-multihop", json={
+        "states": ["X+"], "channels": ["phase_damping"],
+        "probabilities": [0.1, 0.2, 0.3],
+        "first_state": "X+", "second_state": "Y+", "seed": 91
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["phase"] == "E"
+    assert body["configuration"]["single_signal_scenario_count"] == 1
+    assert body["configuration"]["correlated_two_signal_scenario_count"] == 1
+    assert body["authentication_interface"]["signature_verified"] is True
+    assert body["authentication_interface"]["tamper_rejected"] is True
+
+
+def test_phase_e_invalid_channel_probability_count_rejected():
+    response = client.post("/api/evaluation/qds-phase19-multihop", json={
+        "states": ["X+"], "channels": ["phase_damping"],
+        "probabilities": [0.1, 0.2]
+    })
+    assert response.status_code == 422
