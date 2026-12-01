@@ -101,7 +101,7 @@ export default function App() {
               <div className="bar"><div><span>Detection rate</span><b>{pct(result.detection_rate)}</b></div><i><span style={{width:pct(result.detection_rate)}}/></i></div>
               <div className="bar"><div><span>False-positive rate</span><b>{pct(result.false_positive_rate)}</b></div><i className="false"><span style={{width:pct(result.false_positive_rate)}}/></i></div>
               <div className="stats"><div><small>ATTACKED TRIALS</small><b>{result.attacked_trials}</b></div><div><small>UNDETECTED</small><b>{result.undetected_attacks}</b></div><div><small>MEAN FIDELITY</small><b>{result.mean_state_fidelity.toFixed(4)}</b></div><div><small>FALSE POSITIVES</small><b>{result.false_positives}</b></div></div>
-              <div className="analyst"><small>ANALYST NOTE</small><p>{result.interpretation}</p><span>Method: {result.detection_method.replaceAll("_"," ")} · Seed: {result.seed}</span></div>
+              <div className="analyst"><small>ANALYST NOTE</small><p>{result.interpretation}</p><span>Method: {result.detection_method.replace(/_/g," ")} · Seed: {result.seed}</span></div>
             </>:<div className="empty"><div>⌁</div><b>No experiment executed</b><p>Configure an attack vector and run your first simulation to populate this panel with detection statistics.</p></div>}
           </div>
         </div>
@@ -130,7 +130,7 @@ export default function App() {
       </section>
 
       <section className="section"><div className="section-head"><div><small>SESSION ACTIVITY</small><h2>Recent experiments</h2></div><label>THIS BROWSER SESSION</label></div>
-        {history.length?<div className="history"><div className="history-row history-head"><span>ATTACK VECTOR</span><span>DETECTION</span><span>FALSE POSITIVE</span><span>TIME</span></div>{history.map(h=><div className="history-row" key={h.id}><b>{h.attack.replaceAll("_"," ")}</b><span>{pct(h.detection)}</span><span>{pct(h.fp)}</span><span>{h.time}</span></div>)}</div>:<div className="history-empty">No experiments in this session yet. Your runs will appear here.</div>}
+        {history.length?<div className="history"><div className="history-row history-head"><span>ATTACK VECTOR</span><span>DETECTION</span><span>FALSE POSITIVE</span><span>TIME</span></div>{history.map(h=><div className="history-row" key={h.id}><b>{h.attack.replace(/_/g," ")}</b><span>{pct(h.detection)}</span><span>{pct(h.fp)}</span><span>{h.time}</span></div>)}</div>:<div className="history-empty">No experiments in this session yet. Your runs will appear here.</div>}
       </section>
       <footer><span>Q-SHIELD · QUANTUM SIGNATURE SECURITY ANALYSIS</span><span>RESEARCH PROTOTYPE · NOT FOR PRODUCTION CRYPTOGRAPHY</span></footer>
     </main>
