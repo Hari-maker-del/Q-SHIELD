@@ -8,7 +8,7 @@ def test_phase16_fuses_intelligence_with_policy_and_is_reproducible():
         attack_families=["bit_flip", "phase_flip", "depolarizing", "amplitude_damping"],
         unknown_attack="amplitude_damping", confidence_floor=0.5,
         thresholds=[0.7, 0.9],
-        intelligence_training_seeds=[11], intelligence_holdout_seeds=[12],
+        intelligence_training_seeds=[11, 13], intelligence_holdout_seeds=[12],
         policy_training_seeds=[21], policy_holdout_seeds=[22],
         states=["X+"], measurement_bases=["X"], stages=["alice_to_bob"],
         runs_per_scenario=1, verification_repetitions=8,
