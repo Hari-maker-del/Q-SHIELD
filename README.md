@@ -62,7 +62,7 @@ Eight attack scenarios:
 
 Metrics include conditional detection rate, undetected attacks, false-positive rate, mean state fidelity, Wilson 95% confidence intervals, and reproducible random seeds.
 
-Replay and impersonation currently use abstract guard demonstrations. They do not implement a real nonce protocol, identity provider, or cryptographic authentication mechanism.
+Replay and impersonation currently use abstract guard demonstrations. They do not implement a real nonce protocol, identity provider, or production cryptographic authentication mechanism. The transcript demo endpoint now keeps bounded, thread-safe replay state per session within one running API process; state is lost on restart and is not shared across workers or instances. Its key is supplied in the request body. Do not treat it as production replay protection or send real secrets to it.
 
 ### Web dashboard
 - Attack configuration with attack probability, test state, basis, trial count, repetitions, acceptance threshold, and random seed.
@@ -246,3 +246,12 @@ Phase 16 fuses Phase 15's held-out behavioral classification with Phase 14's lea
 - CI artifact: `q-shield-phase16-intelligence-fusion`
 
 The precision value is a class-level reliability proxy, not calibrated per-event confidence. The experiment is not autonomous production defense, arbitrary zero-day detection, or a formal security guarantee.
+
+
+### Transcript replay-state scope
+
+The transcript verification demo rejects duplicate and out-of-order packets
+across requests handled by the same running API process. Its in-memory session
+state expires after 30 minutes of inactivity and is not durable or distributed.
+Production replay protection requires atomic shared persistence and production
+key management. See [Phase 8 documentation](docs/phase8-advanced-adversarial-simulation.md).
