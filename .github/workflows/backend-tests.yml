@@ -62,6 +62,15 @@ jobs:
           path: phase9-report/
           if-no-files-found: error
 
+      - name: Generate Phase 12 security evaluation report
+        run: python -m qshield.phase12_report --output-dir ../phase12-report --seed 20261212
+      - name: Upload Phase 12 security evaluation reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: q-shield-phase12-security-evaluation
+          path: phase12-report/
+          if-no-files-found: error
+
       - name: Generate Phase 11 adversarial circuit report
         run: python -m qshield.phase11_report --output-dir ../phase11-report --seed 20261211
       - name: Upload Phase 11 adversarial circuit reports
