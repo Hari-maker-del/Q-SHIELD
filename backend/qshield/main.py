@@ -389,3 +389,29 @@ def advanced_circuit_experiment(payload: AdversarialCircuitRequest):
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class Phase16FusionRequest(BaseModel):
+    attack_families: list[str] = Field(default_factory=lambda: ["bit_flip", "phase_flip", "depolarizing", "amplitude_damping", "intercept_resend", "forgery"], min_length=4, max_length=8)
+    unknown_attack: str = "amplitude_damping"
+    confidence_floor: float = Field(default=0.60, ge=0, le=1)
+    thresholds: list[float] = Field(default_factory=lambda: [0.70, 0.80, 0.90, 0.95], min_length=2, max_length=10)
+    intelligence_training_seeds: list[int] = Field(default_factory=lambda: [20261601, 20261602], min_length=1, max_length=5)
+    intelligence_holdout_seeds: list[int] = Field(default_factory=lambda: [20261611, 20261612], min_length=1, max_length=5)
+    policy_training_seeds: list[int] = Field(default_factory=lambda: [20261621, 20261622], min_length=1, max_length=5)
+    policy_holdout_seeds: list[int] = Field(default_factory=lambda: [20261631, 20261632], min_length=1, max_length=5)
+    states: list[str] | None = None
+    measurement_bases: list[str] | None = None
+    stages: list[str] | None = None
+    runs_per_scenario: int = Field(default=1, ge=1, le=10)
+    verification_repetitions: int = Field(default=24, ge=1, le=256)
+    false_accept_cost: float = Field(default=3.0, gt=0, le=20)
+
+
+@app.post("/api/evaluation/phase16")
+def phase16_intelligence_fusion(payload: Phase16FusionRequest):
+    try:
+        from .phase16_fusion import run_intelligence_fusion
+        return run_intelligence_fusion(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
