@@ -71,6 +71,15 @@ jobs:
           path: phase13-report/
           if-no-files-found: error
 
+      - name: Generate Phase 14 adaptive defense report
+        run: python -m qshield.phase14_report --output-dir ../phase14-report --seed 20261401
+      - name: Upload Phase 14 adaptive defense reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: q-shield-phase14-adaptive-defense
+          path: phase14-report/
+          if-no-files-found: error
+
       - name: Generate Phase 12 security evaluation report
         run: python -m qshield.phase12_report --output-dir ../phase12-report --seed 20261212
       - name: Upload Phase 12 security evaluation reports
