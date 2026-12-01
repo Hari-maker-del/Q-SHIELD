@@ -129,7 +129,8 @@ npm run preview
 | POST | `/api/teleport` | Ideal teleportation |
 | POST | `/api/attack` | Adversarial experiment |
 | POST | `/api/qotp/roundtrip` | QOTP demonstration round trip |
-| POST | `/api/security/false-accept-bound` | Statistical bound calculation |
+| POST | `/api/security/false-accept-bound` | All-equal theoretical bound under stated assumptions |
+| POST | `/api/security/false-accept-probability` | Exact threshold-aware binomial false-accept probability |
 | GET | `/api/protocol/attacks` | Protocol attack catalogue and injection stages |
 | POST | `/api/protocol/run` | End-to-end Alice–Bob–Trent protocol simulation |
 
@@ -149,7 +150,7 @@ Under the repeated-independent-test assumptions of the reference model:
 
 This is not a universal security guarantee. Applicability depends on protocol details, state assumptions, adversary capabilities, and independence conditions.
 
-## End-to-end protocol simulator\n\nThe initial single-qubit arbitrated-signature demonstration models Alice preparing independent copies from a known state description, teleporting a message to Bob, Bob relaying it to Trent, Trent decrypting a QOTP-protected reference and performing a statistical comparison, and Bob performing a final comparison after Trent returns the checked state. Attacks can be injected at each transfer boundary. Replay and impersonation are abstract guard demonstrations. See [docs/protocol-workflow.md](docs/protocol-workflow.md).\n\n## Assumptions and limitations
+## End-to-end protocol simulator\n\nThe initial single-qubit arbitrated-signature demonstration models Alice preparing independent copies from a known state description, teleporting a message to Bob, Bob relaying it to Trent, Trent decrypting a QOTP-protected reference and performing a statistical comparison, and Bob performing a final comparison after Trent returns the checked state. Attacks can be injected at each transfer boundary. Replay and impersonation are abstract guard demonstrations. See [docs/protocol-workflow.md](docs/protocol-workflow.md). The validation methodology and report generation are documented in [docs/phase6-validation.md](docs/phase6-validation.md).\n\n## Assumptions and limitations
 
 - Idealized single-qubit simulator; no physical quantum hardware or channel.
 - No real QKD or hardware-backed key generation.
@@ -167,7 +168,8 @@ This is not a universal security guarantee. Applicability depends on protocol de
 - [x] Phase 3 — Initial adversarial attack engine and API
 - [x] Phase 4 — React dashboard and API integration (initial implementation)
 - [x] Phase 5 — Initial end-to-end Alice–Bob–Trent signature workflow
-- [ ] Phase 6 — Validation, reproducibility, formal analysis, and demonstration
+- [x] Phase 6 — Initial reproducible validation harness, attack/protocol matrices, and threshold-aware statistical analysis
+- [ ] Independent formal security analysis and physical/noisy hardware validation
 
 ## License
 
