@@ -1,0 +1,128 @@
+"""FastAPI interface for Q-SHIELD experiments."""
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from .attacks import ATTACKS, run_attack
+from .quantum_core import (
+    bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
+    state_from_label, teleport_once, fidelity,
+)
+
+app = FastAPI(
+    title="Q-SHIELD API",
+    description="Research prototype for quantum-state and adversarial security experiments.",
+    version="0.3.0",
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class TeleportRequest(BaseModel):
+    state: str = "Y+"
+    seed: int = 42
+
+
+class AttackRequest(BaseModel):
+    attack: str
+    state: str = "Y+"
+    trials: int = Field(default=500, ge=20, le=10000)
+    strength: float = Field(default=0.15, ge=0, le=1)
+    seed: int = 7
+    measurement_basis: str = "Z"
+    verification_repetitions: int = Field(default=64, ge=1, le=10000)
+    acceptance_threshold: float = Field(default=0.90, gt=0.5, le=1)
+
+
+class QOTPRequest(BaseModel):
+    state: str = "Y+"
+    key: list[int] = Field(min_length=4, max_length=4)
+
+
+class BoundRequest(BaseModel):
+    f_max: float = Field(ge=0, le=1)
+    repetitions: int = Field(ge=1, le=100000)
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "service": "Q-SHIELD API", "version": app.version}
+
+
+@app.get("/api/states")
+def states():
+    return {"states": ["Z+", "Z-", "X+", "X-", "Y+", "Y-"]}
+
+
+@app.get("/api/attacks")
+def attacks():
+    return {"attacks": list(ATTACKS)}
+
+
+@app.get("/api/bell-states")
+def get_bell_states():
+    return {
+        name: [[float(v.real), float(v.imag)] for v in vector]
+        for name, vector in bell_states().items()
+    }
+
+
+@app.post("/api/teleport")
+def teleport(payload: TeleportRequest):
+    try:
+        return teleport_once(state_from_label(payload.state), payload.seed)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/attack")
+def attack(payload: AttackRequest):
+    try:
+        return run_attack(
+            attack=payload.attack,
+            state_label=payload.state,
+            trials=payload.trials,
+            strength=payload.strength,
+            seed=payload.seed,
+            measurement_basis=payload.measurement_basis,
+            verification_repetitions=payload.verification_repetitions,
+            acceptance_threshold=payload.acceptance_threshold,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/qotp/roundtrip")
+def qotp_roundtrip(payload: QOTPRequest):
+    try:
+        key = tuple(payload.key)
+        original = state_from_label(payload.state)
+        encrypted = qotp_encrypt(original, key)
+        decrypted = qotp_decrypt(encrypted, key)
+        score = fidelity(original, decrypted)
+        return {
+            "state": payload.state,
+            "roundtrip_fidelity": score,
+            "status": "PASS" if score > 1 - 1e-10 else "FAIL",
+            "note": "Demonstration only; never use prototype keys for real cryptography.",
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/security/false-accept-bound")
+def security_bound(payload: BoundRequest):
+    try:
+        return {
+            "f_max": payload.f_max,
+            "repetitions": payload.repetitions,
+            "upper_bound": false_accept_bound(payload.f_max, payload.repetitions),
+            "assumption": "Only applies under the specified repeated-independent-test model; not a universal security guarantee.",
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
