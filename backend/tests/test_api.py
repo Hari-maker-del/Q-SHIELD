@@ -146,3 +146,27 @@ def test_phase9_density_simulator_rejects_invalid_operation():
         "n_qubits": 1, "operations": [{"type": "gate", "name": "unknown", "targets": [0]}]
     })
     assert response.status_code == 400
+
+
+def test_phase11_adversarial_circuit_endpoint():
+    response = client.post("/api/advanced/circuit-experiment", json={
+        "signal_qubits": 1,
+        "initial_labels": ["X+"],
+        "operations": [],
+        "attack_type": "entangling_probe",
+        "repetitions": 3,
+        "seed": 21
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["mean_fidelity"] == pytest.approx(0.5)
+    assert body["mean_signal_probe_mutual_information_bits"] == pytest.approx(1.0)
+    assert len(body["per_run"]) == 3
+
+
+def test_phase11_rejects_invalid_signal_target():
+    response = client.post("/api/advanced/circuit-experiment", json={
+        "signal_qubits": 1, "initial_labels": ["Z+"],
+        "attack_type": "bit_flip", "attack_target": 2
+    })
+    assert response.status_code == 400
