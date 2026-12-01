@@ -56,3 +56,56 @@ def test_wrong_session_and_wrong_key_are_rejected():
 def test_packet_creation_validates_demo_credentials(key, session):
     with pytest.raises(ValueError):
         create_authenticated_packet(key, session, 0, {})
+
+
+
+def test_session_store_rejects_replay_across_verification_calls():
+    from qshield.adversarial import TranscriptSessionStore
+
+    key = "demo-key-with-at-least-16-chars"
+    packet = create_authenticated_packet(key, "session-store-01", 0, {"message": "hello"})
+    store = TranscriptSessionStore()
+
+    assert store.verify(key, "session-store-01", packet)["accepted"] is True
+    assert store.verify(key, "session-store-01", packet) == {
+        "accepted": False,
+        "reason": "replay_or_out_of_order",
+    }
+
+
+def test_session_store_accepts_next_sequence_and_rejects_old_sequence():
+    from qshield.adversarial import TranscriptSessionStore
+
+    key = "demo-key-with-at-least-16-chars"
+    store = TranscriptSessionStore()
+    first = create_authenticated_packet(key, "session-store-02", 0, {"n": 0})
+    second = create_authenticated_packet(key, "session-store-02", 1, {"n": 1})
+
+    assert store.verify(key, "session-store-02", first)["accepted"] is True
+    assert store.verify(key, "session-store-02", second)["accepted"] is True
+    assert store.verify(key, "session-store-02", first)["reason"] == "replay_or_out_of_order"
+
+
+def test_session_store_binds_session_to_original_key():
+    from qshield.adversarial import TranscriptSessionStore
+
+    key = "demo-key-with-at-least-16-chars"
+    packet = create_authenticated_packet(key, "session-store-03", 0, {"ok": True})
+    store = TranscriptSessionStore()
+
+    assert store.verify(key, "session-store-03", packet)["accepted"] is True
+    assert store.verify("different-demo-key-123", "session-store-03", packet)["reason"] == "authentication_failed"
+
+
+def test_session_store_does_not_create_session_from_invalid_packet():
+    from qshield.adversarial import TranscriptSessionStore
+
+    key = "demo-key-with-at-least-16-chars"
+    packet = create_authenticated_packet(key, "session-store-04", 0, {"ok": True})
+    packet["mac"] = "0" * 64
+    store = TranscriptSessionStore()
+
+    assert store.verify(key, "session-store-04", packet)["reason"] == "authentication_failed"
+    assert store.verify(key, "session-store-04", create_authenticated_packet(
+        key, "session-store-04", 0, {"ok": True}
+    ))["accepted"] is True
