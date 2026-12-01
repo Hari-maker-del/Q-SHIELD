@@ -12,7 +12,7 @@ Q-SHIELD is a software-based research prototype for exploring quantum-state veri
 - **Backend:** Python, FastAPI, Pydantic
 - **Quantum simulation:** NumPy single-qubit state-vector and bounded multi-qubit density-matrix models
 - **Testing:** pytest and GitHub Actions
-- **Visualization:** Native responsive dashboard metrics and charts
+- **Visualization:** Responsive dashboard, attack telemetry, and interactive quantum circuit workbench
 
 ```text
 Q-SHIELD/
@@ -132,7 +132,7 @@ npm run preview
 | POST | `/api/security/false-accept-bound` | All-equal theoretical bound under stated assumptions |
 | POST | `/api/security/false-accept-probability` | Exact threshold-aware binomial false-accept probability |
 
-Phase 6–9 reproducible reports are generated as GitHub Actions artifacts.
+Phase 6–9 reproducible reports are generated as GitHub Actions artifacts. Phase 10 adds an interactive frontend circuit builder connected to the Phase 9 density-matrix API.
 | GET | `/api/protocol/attacks` | Protocol attack catalogue and injection stages |
 | POST | `/api/protocol/run` | End-to-end Alice–Bob–Trent protocol simulation |
 | POST | `/api/simulator/density/run` | Execute a bounded multi-qubit density-matrix circuit |
@@ -175,6 +175,7 @@ This is not a universal security guarantee. Applicability depends on protocol de
 - [x] Phase 7 — Analytic theory-vs-simulation benchmarks, published resource scaling, and explicit threat-coverage evaluation
 - [x] Phase 8 — Bounded entangling/collective-ancilla experiments and authenticated transcript demonstration
 - [x] Phase 9 — Bounded multi-qubit density-matrix simulator, CPTP noise channels, measurement and entropy
+- [x] Phase 10 — Interactive circuit workbench with gate palette, noise injection, probability bars and density-matrix heatmap
 - [ ] Independent formal security analysis and physical/noisy hardware validation
 
 ## License
