@@ -29,7 +29,7 @@ Example request:
 ```
 
 Supported attack types:
-- `entangling_probe`: Hadamard on the probe followed by CNOT from the selected signal qubit to the probe.
+- `entangling_probe`: RY probe preparation with angle π × attack_strength, followed by CNOT from the selected signal qubit to the probe.
 - `bit_flip`, `phase_flip`, `depolarizing`, `amplitude_damping`, `phase_damping`: Kraus channel injected on the selected signal qubit.
 - `coherent_rotation`: RZ rotation injected on the selected signal qubit.
 
