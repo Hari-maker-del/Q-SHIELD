@@ -45,3 +45,11 @@ jobs:
           name: q-shield-phase7-research
           path: phase7-report/
           if-no-files-found: error
+      - name: Generate Phase 8 adversarial lab report
+        run: python -m qshield.phase8_lab --output-dir ../phase8-report
+      - name: Upload Phase 8 adversarial reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: q-shield-phase8-adversarial-lab
+          path: phase8-report/
+          if-no-files-found: error
