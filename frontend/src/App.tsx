@@ -23,6 +23,7 @@ type Phase12Result = {phase:number;honest_baseline:{trials:number;false_rejectio
 type Phase13Result = {phase:number;threshold_results:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;balanced_error_rate:number;youden_j:number;false_acceptance_rate_wilson_95ci:number[];false_rejection_rate_wilson_95ci:number[]}[];pareto_thresholds:number[];recommended_threshold:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;balanced_error_rate:number;criterion:string};constrained_recommendation:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;criterion:string}|null;limitations:string[]};
 type Phase14Result = {phase:number;training:{static_threshold:number;adaptive_thresholds:Record<string,number>};holdout:{static_policy:{utility_cost:number;false_acceptance_rate:number;false_rejection_rate:number;attack_trials:number};adaptive_policy:{utility_cost:number;false_acceptance_rate:number;false_rejection_rate:number;attack_trials:number};utility_improvement:number;by_attack:{attack:string;threshold_selected:number;static:{false_acceptance_rate:number;false_rejection_rate:number};adaptive:{false_acceptance_rate:number;false_rejection_rate:number}}[]};limitations:string[]};
 type Phase15Result = {phase:number;detector:{algorithm:string;novelty_threshold:number;training_observations:number;known_holdout_observations:number;unknown_holdout_observations:number};known_attack_classification:{samples:number;accuracy:number;macro_f1:number;per_class:{label:string;precision:number;recall:number;f1:number;support:number}[]};unknown_attack_detection:{unknown_family:string;unknown_detection_recall:number;known_false_novelty_rate:number;true_unknowns:number;detected_unknowns:number};configuration:{known_training_families:string[];withheld_unknown_family:string};limitations:string[]};
+type Phase16Result = {phase:number;fusion:{confidence_source:string;confidence_interpretation:string;fallback:string;unknown_family_action:string;unknown_detection_recall:number;known_false_novelty_rate:number};policy_comparison:{static:{utility_cost:number;false_acceptance_rate:number;false_rejection_rate:number};adaptive:{utility_cost:number;false_acceptance_rate:number;false_rejection_rate:number};intelligence_guided:{utility_cost:number;false_acceptance_rate:number;false_rejection_rate:number};intelligence_vs_static_utility_improvement:number;intelligence_vs_adaptive_utility_improvement:number;by_family:{attack_family:string;classifier_precision_proxy:number;confidence_gate_passed:boolean;static_threshold:number;adaptive_threshold:number;intelligence_guided_threshold:number;static:{false_acceptance_rate:number};adaptive:{false_acceptance_rate:number};intelligence_guided:{false_acceptance_rate:number}}[]};intelligence_evidence:{known_accuracy:number;known_macro_f1:number};limitations:string[]};
 type ProtocolResult = {
   status:string;accepted:boolean;attack:string;attack_stage:string;attack_applied:boolean;
   rejection_stage:string|null;trent_verification:{accepted:boolean;state_fidelity:number;equal_fraction:number;equal_count:number;repetitions:number}|null;
@@ -51,6 +52,7 @@ export default function App() {
   const [phase13Result,setPhase13Result]=useState<Phase13Result|null>(null),[phase13Loading,setPhase13Loading]=useState(false);
   const [phase14Result,setPhase14Result]=useState<Phase14Result|null>(null),[phase14Loading,setPhase14Loading]=useState(false);
   const [phase15Result,setPhase15Result]=useState<Phase15Result|null>(null),[phase15Loading,setPhase15Loading]=useState(false);
+  const [phase16Result,setPhase16Result]=useState<Phase16Result|null>(null),[phase16Loading,setPhase16Loading]=useState(false);
   const [circuitQubits,setCircuitQubits]=useState(2),[circuitOps,setCircuitOps]=useState<CircuitOp[]>([]);
   const [gateTarget,setGateTarget]=useState(0),[channelProbability,setChannelProbability]=useState(.15),[rotationAngle,setRotationAngle]=useState(1.5708);
   const [circuitResult,setCircuitResult]=useState<CircuitResult|null>(null),[circuitLoading,setCircuitLoading]=useState(false);
@@ -136,12 +138,31 @@ export default function App() {
     } catch(err) {setError(err instanceof Error?err.message:"Phase 15 threat intelligence failed");}
     finally {setPhase15Loading(false);}
   }
+  async function runPhase16() {
+    setPhase16Loading(true);setError("");
+    try {
+      const d=await request("/api/evaluation/phase16",{
+        attack_families:["bit_flip","phase_flip","depolarizing","amplitude_damping","intercept_resend","forgery"],
+        unknown_attack:"amplitude_damping",confidence_floor:0.60,
+        thresholds:[0.70,0.80,0.90,0.95],
+        intelligence_training_seeds:[seed+1601,seed+1602],
+        intelligence_holdout_seeds:[seed+1611,seed+1612],
+        policy_training_seeds:[seed+1621,seed+1622],
+        policy_holdout_seeds:[seed+1631,seed+1632],
+        states:["X+","Y+"],measurement_bases:["X","Y","Z"],
+        stages:["alice_to_bob","bob_to_trent","trent_to_bob"],
+        runs_per_scenario:1,verification_repetitions:24,false_accept_cost:3
+      }) as Phase16Result;
+      setPhase16Result(d);
+    } catch(err) {setError(err instanceof Error?err.message:"Phase 16 fusion evaluation failed");}
+    finally {setPhase16Loading(false);}
+  }
   async function calcBound(e:FormEvent) {
     e.preventDefault();setError("");
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["phase12","Security evaluation","07"],["phase13","Threshold optimizer","08"],["phase14","Adaptive defense","09"],["phase15","Threat intelligence","10"],["security","Security bounds","11"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["phase12","Security evaluation","07"],["phase13","Threshold optimizer","08"],["phase14","Adaptive defense","09"],["phase15","Threat intelligence","10"],["phase16","Defense fusion","11"],["security","Security bounds","12"]];
 
   function addGate(name:string, targets:number[]) {
     setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
@@ -437,6 +458,32 @@ export default function App() {
             </div>
             <div className="notice"><b>WITHHELD FAMILY</b><span>{phase15Result.unknown_attack_detection.unknown_family.replace(/_/g," ")} was excluded from centroid training and novelty-threshold calibration. The novelty threshold was {phase15Result.detector.novelty_threshold.toFixed(4)}.</span></div>
             <div className="notice"><b>LIMITATIONS</b><span>{phase15Result.limitations.join(" ")}</span></div>
+          </>}
+        </div>
+      </section>
+
+      <section id="phase16" className="section">
+        <div className="section-head"><div><small>11 / PHASE 16 · INTELLIGENCE FUSION</small><h2>Confidence-aware defense fusion</h2></div><label>THREE-POLICY HELD-OUT COMPARISON</label></div>
+        <div className="panel tool">
+          <div className="panel-head"><div><small>THREAT INTELLIGENCE × ADAPTIVE DEFENSE</small><h3>Fuse classifier reliability with policy selection</h3></div><span className="chip">{phase16Result?"FUSION EVALUATED":"READY TO RUN"}</span></div>
+          <p>Runs Phase 15 classification and Phase 14 policy learning with separate seed groups. Per-family held-out precision is treated as a class-level confidence proxy: high-confidence classes use their adaptive threshold; lower-confidence classes fall back to the global threshold. All policies are compared on the same policy holdout seeds.</p>
+          <button className="primary" disabled={!online||phase16Loading} onClick={()=>void runPhase16()}>{phase16Loading?"Fusing intelligence and evaluating policies…":"Run intelligence-fusion evaluation ↗"}</button>
+          {phase16Result&&<>
+            <div className="metrics">
+              <Metric label="STATIC UTILITY COST" value={phase16Result.policy_comparison.static.utility_cost.toFixed(3)} note={"FAR "+pct(phase16Result.policy_comparison.static.false_acceptance_rate)}/>
+              <Metric label="ADAPTIVE UTILITY COST" value={phase16Result.policy_comparison.adaptive.utility_cost.toFixed(3)} note={"FAR "+pct(phase16Result.policy_comparison.adaptive.false_acceptance_rate)}/>
+              <Metric label="INTELLIGENCE-GUIDED COST" value={phase16Result.policy_comparison.intelligence_guided.utility_cost.toFixed(3)} note={"FAR "+pct(phase16Result.policy_comparison.intelligence_guided.false_acceptance_rate)}/>
+              <Metric label="UNKNOWN-FAMILY RECALL" value={pct(phase16Result.fusion.unknown_detection_recall)} note="Phase 15 withheld-family signal"/>
+            </div>
+            <div className="analyst"><small>PER-FAMILY CONFIDENCE GATE AND THRESHOLD</small>
+              <div className="history">
+                <div className="history-row history-head"><span>FAMILY</span><span>PRECISION</span><span>GATE</span><span>FUSED τ</span></div>
+                {phase16Result.policy_comparison.by_family.map(row=><div className="history-row" key={row.attack_family}><b>{row.attack_family.replace(/_/g," ")}</b><span>{pct(row.classifier_precision_proxy)}</span><span>{row.confidence_gate_passed?"ADAPTIVE":"GLOBAL"}</span><span>{row.intelligence_guided_threshold.toFixed(2)}</span></div>)}
+              </div>
+            </div>
+            <div className="notice"><b>UTILITY IMPROVEMENT</b><span>Intelligence-guided vs static: {phase16Result.policy_comparison.intelligence_vs_static_utility_improvement.toFixed(4)}. Intelligence-guided vs adaptive: {phase16Result.policy_comparison.intelligence_vs_adaptive_utility_improvement.toFixed(4)}. Positive values favor the intelligence-guided policy.</span></div>
+            <div className="notice"><b>CONFIDENCE INTERPRETATION</b><span>{phase16Result.fusion.confidence_interpretation} {phase16Result.fusion.fallback}</span></div>
+            <div className="notice"><b>LIMITATIONS</b><span>{phase16Result.limitations.join(" ")}</span></div>
           </>}
         </div>
       </section>
