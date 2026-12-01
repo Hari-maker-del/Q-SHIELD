@@ -150,7 +150,7 @@ def run_threat_intelligence(
             "feature_names": ["acceptance_rate", "rejection_rate", "state_bloch_x", "state_bloch_y",
                 "state_bloch_z", "basis_x", "basis_y", "basis_z", "stage_alice_to_bob",
                 "stage_bob_to_trent", "stage_trent_to_bob", "stage_authentication"]},
-        "detector": {"algorithm": "standardized-context-free nearest centroid (Euclidean)",
+        "detector": {"algorithm": "Euclidean nearest centroid over bounded protocol feature vectors",
             "novelty_threshold": novelty_threshold,
             "training_observations": sum(len(x) for x in train.values()),
             "known_holdout_observations": total_known, "unknown_holdout_observations": total_unknown},
