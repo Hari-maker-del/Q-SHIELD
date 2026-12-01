@@ -45,7 +45,10 @@ type QDSPhase17Result = {
   classical_control_attacks:{trials:number;accepted:number;rejected:number;bypass_rate:number;bypass_rate_wilson_95ci:number[];scenarios:{attack:string;trials:number;bypass_rate:number;rejection_reasons:Record<string,number>}[]};
   interpretation:string;limitations:string[];
 };
-const pct = (v:number) => (v*100).toFixed(1)+"%";
+
+type PhaseDAuthResult = {status:string;accepted:boolean;authenticated_transcript:{event_count:number;accepted:boolean;events:{sequence:number;stage:string;accepted:boolean;reason:string}[]};assumptions_and_limitations:string[]};
+type PhaseDDensityResult = {phase:string;configuration:{scenario_count:number;probability:number};scenarios:{state:string;channel:string;stage:string;state_fidelity:number;purity:number;von_neumann_entropy_bits:number;minimum_eigenvalue:number}[];limitations:string[]};
+\nconst pct = (v:number) => (v*100).toFixed(1)+"%";
 
 function Metric({label,value,note}:{label:string;value:string;note:string}) {
   return <article className="metric"><span>{label}</span><strong>{value}</strong><small>{note}</small></article>;
@@ -65,7 +68,7 @@ export default function App() {
   const [qdsLambda,setQdsLambda]=useState(4),[qdsAttack,setQdsAttack]=useState("none"),[qdsStage,setQdsStage]=useState("alice_to_bob");
   const [qdsResult,setQdsResult]=useState<QDSResult|null>(null),[qdsLoading,setQdsLoading]=useState(false);
   const [phase17Result,setPhase17Result]=useState<QDSPhase17Result|null>(null),[phase17Loading,setPhase17Loading]=useState(false);
-  const [phase17Runs,setPhase17Runs]=useState(5),[phase17Lambda,setPhase17Lambda]=useState(4);
+  const [phase17Runs,setPhase17Runs]=useState(5),[phase17Lambda,setPhase17Lambda]=useState(4);\n  const [phaseDAuth,setPhaseDAuth]=useState<PhaseDAuthResult|null>(null),[phaseDDensity,setPhaseDDensity]=useState<PhaseDDensityResult|null>(null),[phaseDLoading,setPhaseDLoading]=useState(false);
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
   const [phase12Result,setPhase12Result]=useState<Phase12Result|null>(null),[phase12Loading,setPhase12Loading]=useState(false);
   const [phase13Result,setPhase13Result]=useState<Phase13Result|null>(null),[phase13Loading,setPhase13Loading]=useState(false);
@@ -149,7 +152,24 @@ export default function App() {
     } catch(err) {setError(err instanceof Error?err.message:"Phase 17 evaluation failed");}
     finally {setPhase17Loading(false);}
   }
-  async function runPhase12() {
+
+  async function runPhaseD() {
+    setPhaseDLoading(true);setError("");
+    try {
+      const auth=await request("/api/qds/run-authenticated",{
+        state,security_parameter:qdsLambda,seed,attack:qdsAttack,
+        attack_stage:qdsStage,measurement_basis:basis
+      }) as PhaseDAuthResult;
+      const density=await request("/api/evaluation/qds-phase18-density",{
+        states:["Z+","Z-","X+","X-","Y+","Y-"],
+        channels:["bit_flip","phase_flip","depolarizing","amplitude_damping","phase_damping"],
+        stages:["alice_to_bob","bob_to_trent","trent_to_bob"],probability:channelProbability
+      }) as PhaseDDensityResult;
+      setPhaseDAuth(auth);setPhaseDDensity(density);
+    } catch(err) {setError(err instanceof Error?err.message:"Phase D evaluation failed");}
+    finally {setPhaseDLoading(false);}
+  }
+\n  async function runPhase12() {
     setPhase12Loading(true);setError("");
     try {
       const d=await request("/api/evaluation/phase12",{runs_per_scenario:5,verification_repetitions:64,acceptance_threshold:threshold,seed});
@@ -207,7 +227,7 @@ export default function App() {
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Legacy protocol demo","06"],["qds","Teleportation QDS","07"],["phase17","QDS red team","08"],["phase12","Security evaluation","09"],["phase13","Threshold optimizer","10"],["phase14","Adaptive defense","11"],["phase15","Threat intelligence","12"],["phase16","Defense fusion","13"],["security","Security bounds","14"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Legacy protocol demo","06"],["qds","Teleportation QDS","07"],["phase17","QDS red team","08"],["phaseD","Phase D research","09"],["phase12","Security evaluation","09"],["phase13","Threshold optimizer","10"],["phase14","Adaptive defense","11"],["phase15","Threat intelligence","12"],["phase16","Defense fusion","13"],["security","Security bounds","14"]];
 
   function addGate(name:string, targets:number[]) {
     setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
@@ -483,6 +503,34 @@ export default function App() {
             </div>
             <div className="notice"><b>STATISTICAL INTERPRETATION</b><span>{phase17Result.interpretation}</span></div>
             <div className="notice"><b>MODEL LIMITATIONS</b><span>{phase17Result.limitations.join(" ")}</span></div>
+          </>}
+        </div>
+      </section>
+
+
+      <section id="phaseD" className="section">
+        <div className="section-head"><div><small>09 / PHASE D · AUTHENTICATED QDS + DENSITY CHANNELS</small><h2>Transcript integrity and quantum noise</h2></div><label>CONTROL PLANE ≠ QUANTUM CHANNEL</label></div>
+        <div className="panel tool">
+          <div className="panel-head"><div><small>AUTHENTICATED EXECUTION</small><h3>Bind protocol metadata to a fresh ordered transcript</h3></div><span className="chip">{phaseDAuth?.authenticated_transcript.accepted?"TRANSCRIPT VERIFIED":"READY TO RUN"}</span></div>
+          <p>Runs the selected QDS instance, authenticates each metadata check with HMAC-SHA256, and gates acceptance on strict session and sequence verification. The key and verifier are deterministic, in-memory research fixtures only.</p>
+          <button className="primary" disabled={!online||phaseDLoading} onClick={()=>void runPhaseD()}>{phaseDLoading?"Running Phase D experiments…":"Run authenticated QDS + density matrix matrix ↗"}</button>
+          {phaseDAuth&&<div className="metrics">
+            <Metric label="QDS RESULT" value={phaseDAuth.status} note={phaseDAuth.accepted?"Protocol and transcript accepted":"Protocol or transcript rejected"}/>
+            <Metric label="AUTHENTICATED EVENTS" value={String(phaseDAuth.authenticated_transcript.event_count)} note={phaseDAuth.authenticated_transcript.accepted?"All ordered HMAC checks passed":"At least one event failed authentication"}/>
+          </div>}
+          {phaseDDensity&&<>
+            <div className="analyst"><small>DENSITY-MATRIX CHANNEL RESULTS · EXACT KRAUS MAPS</small>
+              <div className="metrics">
+                <Metric label="SCENARIOS" value={String(phaseDDensity.configuration.scenario_count)} note="6 states × 5 channels × 3 boundaries"/>
+                <Metric label="MEAN STATE FIDELITY" value={pct(phaseDDensity.scenarios.reduce((s,x)=>s+x.state_fidelity,0)/Math.max(1,phaseDDensity.scenarios.length))} note="Across exact density-matrix scenarios"/>
+                <Metric label="MINIMUM EIGENVALUE" value={Math.min(...phaseDDensity.scenarios.map(x=>x.minimum_eigenvalue)).toFixed(5)} note="Numerical positivity diagnostic"/>
+              </div>
+              <div className="history">
+                <div className="history-row history-head"><span>STATE</span><span>CHANNEL</span><span>BOUNDARY</span><span>FIDELITY</span></div>
+                {phaseDDensity.scenarios.slice(0,18).map((row,i)=><div className="history-row" key={row.state+row.channel+row.stage+i}><b>{row.state}</b><span>{row.channel.replace(/_/g," ")}</span><span>{row.stage.replace(/_/g," ")}</span><strong>{pct(row.state_fidelity)}</strong></div>)}
+              </div>
+            </div>
+            <div className="notice"><b>MODEL LIMITATIONS</b><span>{phaseDDensity.limitations.join(" ")}</span></div>
           </>}
         </div>
       </section>
