@@ -62,6 +62,15 @@ jobs:
           path: phase9-report/
           if-no-files-found: error
 
+      - name: Generate Phase 13 threshold optimization report
+        run: python -m qshield.phase13_report --output-dir ../phase13-report --seed 20261301
+      - name: Upload Phase 13 threshold optimization reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: q-shield-phase13-threshold-optimization
+          path: phase13-report/
+          if-no-files-found: error
+
       - name: Generate Phase 12 security evaluation report
         run: python -m qshield.phase12_report --output-dir ../phase12-report --seed 20261212
       - name: Upload Phase 12 security evaluation reports
