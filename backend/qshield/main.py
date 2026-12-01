@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from .attacks import ATTACKS, run_attack
 from .protocol import PROTOCOL_ATTACKS, run_protocol
 from .statistics import binomial_acceptance_probability
-from .adversarial import collective_shared_ancilla_attack, create_authenticated_packet, entangling_ancilla_attack, verify_packet_once
+from .adversarial import collective_shared_ancilla_attack, create_authenticated_packet, entangling_ancilla_attack, TranscriptSessionStore
 from .density_simulator import run_density_circuit
 from .phase11_lab import run_adversarial_circuit_experiment
 from .phase12_evaluation import run_security_evaluation
@@ -19,6 +19,9 @@ from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
 )
+
+transcript_sessions = TranscriptSessionStore(ttl_seconds=1800, max_sessions=10000)
+
 
 app = FastAPI(
     title="Q-SHIELD API",
@@ -360,7 +363,7 @@ def advanced_transcript_create(payload: AuthenticatedPacketRequest):
 
 @app.post("/api/advanced/transcript/verify")
 def advanced_transcript_verify(payload: TranscriptVerifyRequest):
-    return verify_packet_once(payload.key, payload.expected_session_id, payload.packet)
+    return transcript_sessions.verify(payload.key, payload.expected_session_id, payload.packet)
 
 
 @app.post("/api/simulator/density/run")
