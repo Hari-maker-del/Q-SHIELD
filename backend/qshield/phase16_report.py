@@ -71,7 +71,7 @@ def main() -> None:
         )
     md += ["", "## Interpretation", result["interpretation"], "", "## Limitations"]
     md += [f"- {item}" for item in result["limitations"]]
-    (out / "phase16-intelligence-fusion.md").write_text("\\n".join(md) + "\\n", encoding="utf-8")
+    (out / "phase16-intelligence-fusion.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
