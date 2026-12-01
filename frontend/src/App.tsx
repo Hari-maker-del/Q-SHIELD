@@ -20,6 +20,7 @@ type CircuitOp = {type:"gate"|"channel"|"measure";name:string;targets:number[];p
 type CircuitResult = {n_qubits:number;density_matrix:number[][][];measurement_probabilities:number[];purity:number;von_neumann_entropy_bits:number;trace:number;events:{index:number;type:string;name?:string;targets:number[];outcome?:number;probability?:number}[];limitations:string[]};
 type Phase11Result = {attack_type:string;signal_qubits:number;attack_position:number;attack_strength:number|null;repetitions:number;seed:number;mean_fidelity:number;fidelity_min:number;fidelity_max:number;mean_trace_distance:number;mean_signal_purity:number;mean_signal_entropy_bits:number;mean_probe_entropy_bits:number;mean_signal_probe_mutual_information_bits:number;flagged_runs:number;detection_rate:number;detection_rate_wilson_95ci:number[];per_run:{run:number;fidelity:number;trace_distance:number;flagged:boolean}[];attack_events:{index:number;type:string;name?:string;targets:number[]}[];interpretation:string;limitations:string[]};
 type Phase12Result = {phase:number;honest_baseline:{trials:number;false_rejection_rate:number;false_rejection_rate_wilson_95ci:number[]};attacked_population:{trials:number;false_acceptance_rate:number;false_acceptance_rate_wilson_95ci:number[]};ranking:{attack:string;stage:string;trials:number;false_acceptances:number;false_acceptance_rate:number}[];limitations:string[]};
+type Phase13Result = {phase:number;threshold_results:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;balanced_error_rate:number;youden_j:number;false_acceptance_rate_wilson_95ci:number[];false_rejection_rate_wilson_95ci:number[]}[];pareto_thresholds:number[];recommended_threshold:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;balanced_error_rate:number;criterion:string};constrained_recommendation:{threshold:number;false_acceptance_rate:number;false_rejection_rate:number;criterion:string}|null;limitations:string[]};
 type ProtocolResult = {
   status:string;accepted:boolean;attack:string;attack_stage:string;attack_applied:boolean;
   rejection_stage:string|null;trent_verification:{accepted:boolean;state_fidelity:number;equal_fraction:number;equal_count:number;repetitions:number}|null;
@@ -45,6 +46,7 @@ export default function App() {
   const [protocolProbability,setProtocolProbability]=useState(1),[protocolResult,setProtocolResult]=useState<ProtocolResult|null>(null),[protocolLoading,setProtocolLoading]=useState(false);
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
   const [phase12Result,setPhase12Result]=useState<Phase12Result|null>(null),[phase12Loading,setPhase12Loading]=useState(false);
+  const [phase13Result,setPhase13Result]=useState<Phase13Result|null>(null),[phase13Loading,setPhase13Loading]=useState(false);
   const [circuitQubits,setCircuitQubits]=useState(2),[circuitOps,setCircuitOps]=useState<CircuitOp[]>([]);
   const [gateTarget,setGateTarget]=useState(0),[channelProbability,setChannelProbability]=useState(.15),[rotationAngle,setRotationAngle]=useState(1.5708);
   const [circuitResult,setCircuitResult]=useState<CircuitResult|null>(null),[circuitLoading,setCircuitLoading]=useState(false);
@@ -104,12 +106,20 @@ export default function App() {
     } catch(err) {setError(err instanceof Error?err.message:"Phase 12 evaluation failed");}
     finally {setPhase12Loading(false);}
   }
+  async function runPhase13() {
+    setPhase13Loading(true);setError("");
+    try {
+      const d=await request("/api/evaluation/phase13",{thresholds:[0.65,0.70,0.75,0.80,0.85,0.90,0.95,0.98],seeds:[seed,seed+1,seed+2],states:["Z+","X+","Y+"],measurement_bases:["X","Y","Z"],attacks:["bit_flip","intercept_resend","forgery"],stages:["alice_to_bob","bob_to_trent","trent_to_bob"],runs_per_scenario:3,verification_repetitions:64,maximum_false_rejection_rate:0.05}) as Phase13Result;
+      setPhase13Result(d);
+    } catch(err) {setError(err instanceof Error?err.message:"Phase 13 optimization failed");}
+    finally {setPhase13Loading(false);}
+  }
   async function calcBound(e:FormEvent) {
     e.preventDefault();setError("");
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["phase12","Security evaluation","07"],["security","Security bounds","08"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["phase12","Security evaluation","07"],["phase13","Threshold optimizer","08"],["security","Security bounds","09"]];
 
   function addGate(name:string, targets:number[]) {
     setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
@@ -331,6 +341,31 @@ export default function App() {
             <div className="history">{phase12Result.ranking.slice(0,12).map((r,i)=><div className="history-row" key={r.attack+r.stage+i}><b>{r.attack.replace(/_/g," ")}</b><span>{r.stage.replace(/_/g," ")}</span><span>{r.false_acceptances}/{r.trials}</span><strong>{pct(r.false_acceptance_rate)}</strong></div>)}</div>
           </div>
           <div className="notice"><b>MODEL LIMITATIONS</b><span>{phase12Result.limitations.join(" ")}</span></div></>}
+        </div>
+      </section>
+
+      <section id="phase13" className="section">
+        <div className="section-head"><div><small>08 / PHASE 13 · OPERATING-POINT OPTIMIZATION</small><h2>Threshold optimizer</h2></div><label>FAR / FRR TRADE-OFF</label></div>
+        <div className="panel tool">
+          <div className="panel-head"><div><small>MULTI-SEED SENSITIVITY ANALYSIS</small><h3>Find a defensible verification threshold</h3></div><span className="chip">{phase13Result?"SWEEP COMPLETE":"READY TO RUN"}</span></div>
+          <p>Sweeps eight acceptance thresholds using the Phase 12 end-to-end verifier, three random seeds, three Pauli states, three measurement bases and three attack families. The same seeds are reused across thresholds for paired comparisons.</p>
+          <button className="primary" disabled={!online||phase13Loading} onClick={()=>void runPhase13()}>{phase13Loading?"Running multi-seed threshold sweep…":"Optimize verification threshold ↗"}</button>
+          {phase13Result&&<>
+            <div className="metrics">
+              <Metric label="BALANCED-ERROR THRESHOLD" value={phase13Result.recommended_threshold.threshold.toFixed(2)} note="Equal FAR / FRR weighting"/>
+              <Metric label="RECOMMENDED FAR" value={pct(phase13Result.recommended_threshold.false_acceptance_rate)} note="Pooled attack acceptance"/>
+              <Metric label="RECOMMENDED FRR" value={pct(phase13Result.recommended_threshold.false_rejection_rate)} note="Pooled honest rejection"/>
+              <Metric label="PARETO CANDIDATES" value={String(phase13Result.pareto_thresholds.length)} note="Non-dominated operating points"/>
+            </div>
+            <div className="analyst"><small>THRESHOLD RESPONSE CURVE · FAR VS FRR</small>
+              <div className="history">
+                <div className="history-row history-head"><span>THRESHOLD</span><span>FALSE ACCEPT</span><span>FALSE REJECT</span><span>BALANCED</span></div>
+                {phase13Result.threshold_results.map(r=><div className="history-row" key={r.threshold}><b>{r.threshold.toFixed(2)}{phase13Result.pareto_thresholds.includes(r.threshold)?" · PARETO":""}</b><span>{pct(r.false_acceptance_rate)}</span><span>{pct(r.false_rejection_rate)}</span><span>{pct(r.balanced_error_rate)}</span></div>)}
+              </div>
+            </div>
+            <div className="notice"><b>FRR-CONSTRAINED OPTION</b><span>{phase13Result.constrained_recommendation?("Threshold "+phase13Result.constrained_recommendation.threshold.toFixed(2)+" meets the configured 5% FRR ceiling with FAR "+pct(phase13Result.constrained_recommendation.false_acceptance_rate)+"."):"No tested threshold met the configured 5% FRR ceiling."}</span></div>
+            <div className="notice"><b>LIMITATIONS</b><span>{phase13Result.limitations.join(" ")}</span></div>
+          </>}
         </div>
       </section>
 
