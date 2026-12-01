@@ -205,3 +205,15 @@ Phase 13 sweeps acceptance thresholds using Phase 12 end-to-end protocol decisio
 - CI artifact: `q-shield-phase13-threshold-optimization`
 
 Recommendations are simulator- and scenario-dependent operating points, not universal cryptographic thresholds.
+
+
+## Phase 14 — Red-Team vs Blue-Team Adaptive Defense
+
+Phase 14 learns a global verification threshold and attack-specific thresholds from a bounded known attack catalogue. Both policies are evaluated on disjoint held-out seeds using actual Phase 12 protocol decisions. The default utility is 3 × FAR + FRR, with the false-accept cost configurable in the API.
+
+- API: `POST /api/evaluation/phase14`
+- Report: `python -m qshield.phase14_report --output-dir ../phase14-report --seed 20261401`
+- Documentation: [Phase 14 adaptive defense](docs/phase14-adaptive-defense.md)
+- CI artifact: `q-shield-phase14-adaptive-defense`
+
+The policy assumes the attack family is already known; no attack classifier or online learning is claimed. Held-out seed evaluation is not evidence of generalization to unknown adversaries or a formal cryptographic security guarantee.
