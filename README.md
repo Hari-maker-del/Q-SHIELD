@@ -273,3 +273,23 @@ The new `POST /api/evaluation/qds-phase17` endpoint evaluates the Phase B telepo
 Supported channel attacks: bit flip, phase flip, random Pauli, amplitude damping, intercept/resend, and random-state substitution. Each can be injected at Alice→Bob, Bob→Trent, or Trent→Bob. Supported control tests: replay, signer impersonation, unauthorized verifier, and transcript tampering.
 
 See [docs/phase-c-qds-adversarial-evaluation.md](docs/phase-c-qds-adversarial-evaluation.md) for the threat model, formulas, endpoint schema, sample-size cap, and limitations. Wilson intervals describe experiment sampling uncertainty; they are not cryptographic security proofs. The HMAC control fixture assumes a pre-shared test key and is not production PKI or a deployed authentication service.
+
+
+## Phase D — authenticated QDS transcripts and density-matrix channels
+
+Phase D adds `POST /api/qds/run-authenticated`, which binds every metadata check emitted by the QDS execution to an ordered HMAC-SHA256 transcript and gates the final acceptance result on transcript verification. The optional `tamper_sequence` field supports a negative integrity test. The demo key is deterministically derived per run and the verifier is in-memory; this is not production PKI, QKD, or distributed replay protection.
+
+The `POST /api/evaluation/qds-phase18-density` endpoint applies exact Kraus CPTP maps to single-qubit density matrices for bit flip, phase flip, depolarizing, amplitude damping, and phase damping at each of the three separately modelled teleportation boundaries. It reports fidelity, trace, purity, entropy and minimum eigenvalue. Channel populations are separate from transcript-control failures.
+
+See [Phase D documentation](docs/phase-d-authenticated-qds-density-evaluation.md). The current model is logical single-qubit research simulation, not calibrated hardware noise or a formal security proof.
+
+
+## Phase E — sequential multi-hop density channels and correlated probes
+
+Phase E adds `POST /api/evaluation/qds-phase19-multihop`. Unlike Phase D's separate boundary placements, this evaluator composes exact single-qubit CPTP density-matrix channels sequentially across Alice→Bob, Bob→Trent and Trent→Bob. It reports fidelity, trace, purity, entropy and positivity diagnostics after each hop.
+
+A separate two-signal population begins with a specific shared-ancilla CNOT probe, traces out the ancilla, then propagates the resulting two-qubit density matrix through all three channel boundaries. The correlated-probe population is not pooled with single-signal results.
+
+The module also defines pluggable `KeyProvider` and `TranscriptAuthenticator` interfaces with a deterministic HMAC demo adapter for interface tests. This is not production key management, QKD, PKI or durable distributed replay protection.
+
+See [Phase E documentation](docs/phase-e-multihop-correlated-qds.md). The model remains an ideal logical research experiment, not a full density-matrix implementation of every teleportation/QOTP protocol operation or a formal QDS security proof.

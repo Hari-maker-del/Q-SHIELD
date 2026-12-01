@@ -45,6 +45,20 @@ type QDSPhase17Result = {
   classical_control_attacks:{trials:number;accepted:number;rejected:number;bypass_rate:number;bypass_rate_wilson_95ci:number[];scenarios:{attack:string;trials:number;bypass_rate:number;rejection_reasons:Record<string,number>}[]};
   interpretation:string;limitations:string[];
 };
+
+type PhaseDAuthResult = {status:string;accepted:boolean;authenticated_transcript:{event_count:number;accepted:boolean;events:{sequence:number;stage:string;accepted:boolean;reason:string}[]};assumptions_and_limitations:string[]};
+type PhaseDDensityResult = {phase:string;configuration:{scenario_count:number;probability:number};scenarios:{state:string;channel:string;stage:string;state_fidelity:number;purity:number;von_neumann_entropy_bits:number;minimum_eigenvalue:number}[];limitations:string[]};
+type PhaseEStageResult = {stage:string;reference_fidelity:number;trace:number;purity:number;von_neumann_entropy_bits:number;minimum_eigenvalue:number};
+type PhaseEResult = {
+  phase:string;
+  configuration:{single_signal_scenario_count:number;correlated_two_signal_scenario_count:number;stage_probabilities:number[];channels:string[]};
+  single_signal_scenarios:{state:string;channel:string;final:PhaseEStageResult;stage_results:PhaseEStageResult[]}[];
+  correlated_two_signal_scenarios:{states:string[];channel:string;after_probe:PhaseEStageResult;final:PhaseEStageResult;stage_results:PhaseEStageResult[]}[];
+  authentication_interface:{signature_verified:boolean;tamper_rejected:boolean;production_ready:boolean};
+  limitations:string[];
+};
+
+
 const pct = (v:number) => (v*100).toFixed(1)+"%";
 
 function Metric({label,value,note}:{label:string;value:string;note:string}) {
@@ -66,6 +80,8 @@ export default function App() {
   const [qdsResult,setQdsResult]=useState<QDSResult|null>(null),[qdsLoading,setQdsLoading]=useState(false);
   const [phase17Result,setPhase17Result]=useState<QDSPhase17Result|null>(null),[phase17Loading,setPhase17Loading]=useState(false);
   const [phase17Runs,setPhase17Runs]=useState(5),[phase17Lambda,setPhase17Lambda]=useState(4);
+  const [phaseDAuth,setPhaseDAuth]=useState<PhaseDAuthResult|null>(null),[phaseDDensity,setPhaseDDensity]=useState<PhaseDDensityResult|null>(null),[phaseDLoading,setPhaseDLoading]=useState(false);
+  const [phaseEResult,setPhaseEResult]=useState<PhaseEResult|null>(null),[phaseELoading,setPhaseELoading]=useState(false);
   const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
   const [phase12Result,setPhase12Result]=useState<Phase12Result|null>(null),[phase12Loading,setPhase12Loading]=useState(false);
   const [phase13Result,setPhase13Result]=useState<Phase13Result|null>(null),[phase13Loading,setPhase13Loading]=useState(false);
@@ -149,6 +165,37 @@ export default function App() {
     } catch(err) {setError(err instanceof Error?err.message:"Phase 17 evaluation failed");}
     finally {setPhase17Loading(false);}
   }
+
+  async function runPhaseD() {
+    setPhaseDLoading(true);setError("");
+    try {
+      const auth=await request("/api/qds/run-authenticated",{
+        state,security_parameter:qdsLambda,seed,attack:qdsAttack,
+        attack_stage:qdsStage,measurement_basis:basis
+      }) as PhaseDAuthResult;
+      const density=await request("/api/evaluation/qds-phase18-density",{
+        states:["Z+","Z-","X+","X-","Y+","Y-"],
+        channels:["bit_flip","phase_flip","depolarizing","amplitude_damping","phase_damping"],
+        stages:["alice_to_bob","bob_to_trent","trent_to_bob"],probability:channelProbability
+      }) as PhaseDDensityResult;
+      setPhaseDAuth(auth);setPhaseDDensity(density);
+    } catch(err) {setError(err instanceof Error?err.message:"Phase D evaluation failed");}
+    finally {setPhaseDLoading(false);}
+  }
+
+  async function runPhaseE() {
+    setPhaseELoading(true);setError("");
+    try {
+      const d=await request("/api/evaluation/qds-phase19-multihop",{
+        states:["Z+","Z-","X+","X-","Y+","Y-"],
+        channels:["bit_flip","phase_flip","depolarizing","amplitude_damping","phase_damping"],
+        probabilities:[0.05,0.05,0.05],first_state:"X+",second_state:"Y+",seed
+      }) as PhaseEResult;
+      setPhaseEResult(d);
+    } catch(err) {setError(err instanceof Error?err.message:"Phase E evaluation failed");}
+    finally {setPhaseELoading(false);}
+  }
+
   async function runPhase12() {
     setPhase12Loading(true);setError("");
     try {
@@ -207,7 +254,7 @@ export default function App() {
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Legacy protocol demo","06"],["qds","Teleportation QDS","07"],["phase17","QDS red team","08"],["phase12","Security evaluation","09"],["phase13","Threshold optimizer","10"],["phase14","Adaptive defense","11"],["phase15","Threat intelligence","12"],["phase16","Defense fusion","13"],["security","Security bounds","14"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Legacy protocol demo","06"],["qds","Teleportation QDS","07"],["phase17","QDS red team","08"],["phaseD","Phase D research","09"],["phaseE","Phase E multihop","10"],["phase12","Security evaluation","09"],["phase13","Threshold optimizer","10"],["phase14","Adaptive defense","11"],["phase15","Threat intelligence","12"],["phase16","Defense fusion","13"],["security","Security bounds","14"]];
 
   function addGate(name:string, targets:number[]) {
     setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
@@ -483,6 +530,63 @@ export default function App() {
             </div>
             <div className="notice"><b>STATISTICAL INTERPRETATION</b><span>{phase17Result.interpretation}</span></div>
             <div className="notice"><b>MODEL LIMITATIONS</b><span>{phase17Result.limitations.join(" ")}</span></div>
+          </>}
+        </div>
+      </section>
+
+
+      <section id="phaseD" className="section">
+        <div className="section-head"><div><small>09 / PHASE D · AUTHENTICATED QDS + DENSITY CHANNELS</small><h2>Transcript integrity and quantum noise</h2></div><label>CONTROL PLANE ≠ QUANTUM CHANNEL</label></div>
+        <div className="panel tool">
+          <div className="panel-head"><div><small>AUTHENTICATED EXECUTION</small><h3>Bind protocol metadata to a fresh ordered transcript</h3></div><span className="chip">{phaseDAuth?.authenticated_transcript.accepted?"TRANSCRIPT VERIFIED":"READY TO RUN"}</span></div>
+          <p>Runs the selected QDS instance, authenticates each metadata check with HMAC-SHA256, and gates acceptance on strict session and sequence verification. The key and verifier are deterministic, in-memory research fixtures only.</p>
+          <button className="primary" disabled={!online||phaseDLoading} onClick={()=>void runPhaseD()}>{phaseDLoading?"Running Phase D experiments…":"Run authenticated QDS + density matrix matrix ↗"}</button>
+          {phaseDAuth&&<div className="metrics">
+            <Metric label="QDS RESULT" value={phaseDAuth.status} note={phaseDAuth.accepted?"Protocol and transcript accepted":"Protocol or transcript rejected"}/>
+            <Metric label="AUTHENTICATED EVENTS" value={String(phaseDAuth.authenticated_transcript.event_count)} note={phaseDAuth.authenticated_transcript.accepted?"All ordered HMAC checks passed":"At least one event failed authentication"}/>
+          </div>}
+          {phaseDDensity&&<>
+            <div className="analyst"><small>DENSITY-MATRIX CHANNEL RESULTS · EXACT KRAUS MAPS</small>
+              <div className="metrics">
+                <Metric label="SCENARIOS" value={String(phaseDDensity.configuration.scenario_count)} note="6 states × 5 channels × 3 boundaries"/>
+                <Metric label="MEAN STATE FIDELITY" value={pct(phaseDDensity.scenarios.reduce((s,x)=>s+x.state_fidelity,0)/Math.max(1,phaseDDensity.scenarios.length))} note="Across exact density-matrix scenarios"/>
+                <Metric label="MINIMUM EIGENVALUE" value={Math.min(...phaseDDensity.scenarios.map(x=>x.minimum_eigenvalue)).toFixed(5)} note="Numerical positivity diagnostic"/>
+              </div>
+              <div className="history">
+                <div className="history-row history-head"><span>STATE</span><span>CHANNEL</span><span>BOUNDARY</span><span>FIDELITY</span></div>
+                {phaseDDensity.scenarios.slice(0,18).map((row,i)=><div className="history-row" key={row.state+row.channel+row.stage+i}><b>{row.state}</b><span>{row.channel.replace(/_/g," ")}</span><span>{row.stage.replace(/_/g," ")}</span><strong>{pct(row.state_fidelity)}</strong></div>)}
+              </div>
+            </div>
+            <div className="notice"><b>MODEL LIMITATIONS</b><span>{phaseDDensity.limitations.join(" ")}</span></div>
+          </>}
+        </div>
+      </section>
+
+      <section id="phaseE" className="section">
+        <div className="section-head"><div><small>10 / PHASE E · SEQUENTIAL MULTI-HOP + CORRELATED PROBES</small><h2>Composed quantum-channel research</h2></div><label>THREE-HOP DENSITY PROPAGATION</label></div>
+        <div className="panel tool">
+          <div className="panel-head"><div><small>END-TO-END CHANNEL COMPOSITION</small><h3>Propagate density matrices across all protocol boundaries</h3></div><span className="chip">{phaseEResult?"RESULTS READY":"READY TO RUN"}</span></div>
+          <p>Composes each selected CPTP channel sequentially across Alice → Bob → Trent → Bob. A separate two-signal experiment applies a shared-ancilla CNOT probe before the same three-hop channel pipeline. Authentication/key-management interfaces are self-tested with a demo adapter.</p>
+          <button className="primary" disabled={!online||phaseELoading} onClick={()=>void runPhaseE()}>{phaseELoading?"Running Phase E experiments…":"Run multi-hop + correlated probe matrix ↗"}</button>
+          {phaseEResult&&<>
+            <div className="metrics">
+              <Metric label="SINGLE-SIGNAL PATHS" value={String(phaseEResult.configuration.single_signal_scenario_count)} note="Six Pauli states × five channels"/>
+              <Metric label="CORRELATED TWO-SIGNAL PATHS" value={String(phaseEResult.configuration.correlated_two_signal_scenario_count)} note="Shared-ancilla probe, separate population"/>
+              <Metric label="AUTH INTERFACE" value={phaseEResult.authentication_interface.signature_verified&&phaseEResult.authentication_interface.tamper_rejected?"SELF-TEST PASS":"SELF-TEST FAIL"} note="Valid HMAC accepted; modified payload rejected"/>
+            </div>
+            <div className="analyst"><small>SEQUENTIAL SINGLE-SIGNAL RESULTS · FINAL HOP</small>
+              <div className="history">
+                <div className="history-row history-head"><span>STATE</span><span>CHANNEL</span><span>FINAL FIDELITY</span><span>PURITY</span></div>
+                {phaseEResult.single_signal_scenarios.slice(0,15).map((row,i)=><div className="history-row" key={row.state+row.channel+i}><b>{row.state}</b><span>{row.channel.replace(/_/g," ")}</span><strong>{pct(row.final.reference_fidelity)}</strong><span>{row.final.purity.toFixed(4)}</span></div>)}
+              </div>
+            </div>
+            <div className="analyst"><small>CORRELATED TWO-SIGNAL PROBE · COMPOSED THREE-HOP RESULTS</small>
+              <div className="history">
+                <div className="history-row history-head"><span>INPUT PAIR</span><span>CHANNEL</span><span>FINAL FIDELITY</span><span>ENTROPY</span></div>
+                {phaseEResult.correlated_two_signal_scenarios.map((row,i)=><div className="history-row" key={row.channel+i}><b>{row.states.join(" / ")}</b><span>{row.channel.replace(/_/g," ")}</span><strong>{pct(row.final.reference_fidelity)}</strong><span>{row.final.von_neumann_entropy_bits.toFixed(4)} bits</span></div>)}
+              </div>
+            </div>
+            <div className="notice"><b>RESEARCH LIMITATIONS</b><span>{phaseEResult.limitations.join(" ")}</span></div>
           </>}
         </div>
       </section>
