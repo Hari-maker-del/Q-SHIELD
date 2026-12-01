@@ -14,6 +14,7 @@ from .phase11_lab import run_adversarial_circuit_experiment
 from .phase12_evaluation import run_security_evaluation
 from .phase13_optimization import run_threshold_optimization
 from .phase14_adaptive import run_adaptive_defense
+from .phase15_threat_intel import run_threat_intelligence
 from .quantum_core import (
     bell_states, false_accept_bound, qotp_decrypt, qotp_encrypt,
     state_from_label, teleport_once, fidelity,
@@ -256,6 +257,26 @@ class Phase14AdaptiveRequest(BaseModel):
 def phase14_adaptive(payload: Phase14AdaptiveRequest):
     try:
         return run_adaptive_defense(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class Phase15ThreatIntelligenceRequest(BaseModel):
+    attack_families: list[str] = Field(default_factory=lambda: ["bit_flip", "phase_flip", "depolarizing", "amplitude_damping"], min_length=4, max_length=8)
+    unknown_attack: str = "amplitude_damping"
+    training_seeds: list[int] = Field(default_factory=lambda: [20261501, 20261502, 20261503], min_length=1, max_length=5)
+    holdout_seeds: list[int] = Field(default_factory=lambda: [20261511, 20261512, 20261513], min_length=1, max_length=5)
+    states: list[str] | None = None
+    measurement_bases: list[str] | None = None
+    stages: list[str] | None = None
+    runs_per_scenario: int = Field(default=3, ge=1, le=10)
+    verification_repetitions: int = Field(default=48, ge=1, le=256)
+
+
+@app.post("/api/evaluation/phase15")
+def phase15_threat_intelligence(payload: Phase15ThreatIntelligenceRequest):
+    try:
+        return run_threat_intelligence(**payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
