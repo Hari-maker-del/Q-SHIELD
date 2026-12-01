@@ -48,6 +48,39 @@ def test_qotp_roundtrip_endpoint():
 
 
 
+
+def test_teleportation_qds_info_endpoint():
+    response = client.get("/api/qds/info")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["security_parameter_range"] == [1, 16]
+    assert "QKD is not implemented" in body["key_provisioning"]
+
+
+def test_teleportation_qds_run_endpoint():
+    response = client.post("/api/qds/run", json={
+        "state": "Y+", "security_parameter": 2, "seed": 14
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["protocol"].startswith("xu-xue-zou-zhang-2026")
+    assert body["status"] == "ACCEPTED"
+    assert body["resources"]["bell_pairs_consumed"] == 13
+
+
+def test_teleportation_qds_invalid_attack_returns_400():
+    response = client.post("/api/qds/run", json={
+        "state": "Y+", "security_parameter": 2, "attack": "replay"
+    })
+    assert response.status_code == 400
+
+
+def test_teleportation_qds_security_parameter_bounds():
+    response = client.post("/api/qds/run", json={
+        "state": "Y+", "security_parameter": 17
+    })
+    assert response.status_code == 422
+
 def test_protocol_honest_run():
     response = client.post("/api/protocol/run", json={
         "state": "Y+", "seed": 10, "attack": "none",
