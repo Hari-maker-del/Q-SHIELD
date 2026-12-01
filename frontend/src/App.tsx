@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+const API = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+const ATTACKS = [
+  ["bit_flip","Bit flip","Pauli-X channel"],["phase_flip","Phase flip","Pauli-Z channel"],
+  ["depolarizing","Depolarizing","Random Pauli channel"],["amplitude_damping","Amplitude damping","Kraus channel"],
+  ["intercept_resend","Intercept & resend","Projective measurement"],["forgery","State forgery","Random state substitution"],
+  ["replay","Replay","Session freshness guard"],["impersonation","Impersonation","Signer identity guard"]
+] as const;
+const STATES = ["Z+","Z-","X+","X-","Y+","Y-"];
+type AttackResult = {
+  attack:string;trials:number;attacked_trials:number;detected_attacks:number;undetected_attacks:number;
+  false_positives:number;detection_rate:number;detection_rate_95ci:number[];false_positive_rate:number;
+  attack_success_rate:number;mean_state_fidelity:number;detection_method:string;seed:number;
+  interpretation:string;limitations:string[];
+};
+type TeleportResult = {measurement:number[];correction:string;fidelity:number};
+type HistoryItem = {id:number;attack:string;detection:number;fp:number;time:string};
+const pct = (v:number) => (v*100).toFixed(1)+"%";
+
+function Metric({label,value,note}:{label:string;value:string;note:string}) {
+  return <article className="metric"><span>{label}</span><strong>{value}</strong><small>{note}</small></article>;
+}
+
+export default function App() {
+  const [online,setOnline]=useState(false),[apiMessage,setApiMessage]=useState("Checking backend");
+  const [active,setActive]=useState("overview"),[attack,setAttack]=useState("intercept_resend"),[state,setState]=useState("Y+");
+  const [trials,setTrials]=useState(500),[strength,setStrength]=useState(.35),[basis,setBasis]=useState("Z");
+  const [reps,setReps]=useState(64),[threshold,setThreshold]=useState(.9),[seed,setSeed]=useState(7);
+  const [result,setResult]=useState<AttackResult|null>(null),[loading,setLoading]=useState(false);
+  const [teleport,setTeleport]=useState<TeleportResult|null>(null),[teleLoading,setTeleLoading]=useState(false);
+  const [qState,setQState]=useState("X+"),[key,setKey]=useState("1011"),[qotp,setQotp]=useState<{roundtrip_fidelity:number;status:string}|null>(null);
+  const [qLoading,setQLoading]=useState(false),[fmax,setFmax]=useState(.1),[lambda,setLambda]=useState(64),[bound,setBound]=useState<number|null>(null);
+  const [history,setHistory]=useState<HistoryItem[]>([]),[error,setError]=useState("");
+  const chosen=useMemo(()=>ATTACKS.find(x=>x[0]===attack),[attack]);
+
+  const health=useCallback(async()=>{
+    try {const r=await fetch(API+"/api/health");if(!r.ok)throw new Error();const d=await r.json();setOnline(true);setApiMessage(d.service+" · v"+d.version);}
+    catch{setOnline(false);setApiMessage("API unavailable · start backend");}
+  },[]);
+  useEffect(()=>{void health();const id=window.setInterval(()=>void health(),15000);return()=>window.clearInterval(id);},[health]);
+
+  async function request(path:string,body:unknown) {
+    const r=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const d=await r.json();if(!r.ok)throw new Error(d.detail||"Request failed");return d;
+  }
+  async function runAttack(e:React.FormEvent) {
+    e.preventDefault();setLoading(true);setError("");
+    try {
+      const d=await request("/api/attack",{attack,state,trials,strength,seed,measurement_basis:basis,verification_repetitions:reps,acceptance_threshold:threshold}) as AttackResult;
+      setResult(d);setHistory(h=>[{id:Date.now(),attack:d.attack,detection:d.detection_rate,fp:d.false_positive_rate,time:new Date().toLocaleTimeString()},...h].slice(0,6));
+    } catch(err){setError(err instanceof Error?err.message:"API request failed");} finally{setLoading(false);}
+  }
+  async function runTeleport() {
+    setTeleLoading(true);setError("");
+    try{setTeleport(await request("/api/teleport",{state,seed}) as TeleportResult);}
+    catch(err){setError(err instanceof Error?err.message:"API request failed");}finally{setTeleLoading(false);}
+  }
+  async function runQotp() {
+    setQLoading(true);setError("");
+    try{setQotp(await request("/api/qotp/roundtrip",{state:qState,key:key.split("").map(Number)}));}
+    catch(err){setError(err instanceof Error?err.message:"API request failed");}finally{setQLoading(false);}
+  }
+  async function calcBound(e:React.FormEvent) {
+    e.preventDefault();setError("");
+    try{const d=await request("/api/security/false-accept-bound",{f_max:fmax,repetitions:lambda});setBound(d.upper_bound);}
+    catch(err){setError(err instanceof Error?err.message:"API request failed");}
+  }
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["security","Security bounds","04"]];
+
+  return <div className="shell">
+    <aside className="sidebar">
+      <a className="brand" href="#overview"><span className="brand-icon">Q</span><span><b>Q-SHIELD</b><small>QUANTUM SECURITY LAB</small></span></a>
+      <div className="side-label">WORKSPACE</div>
+      <nav>{nav.map(([id,label,num])=><button key={id} className={active===id?"nav active":"nav"} onClick={()=>{setActive(id);document.getElementById(id)?.scrollIntoView({behavior:"smooth"});}}><i>{num}</i>{label}</button>)}</nav>
+      <div className="side-bottom"><div className="side-label">SYSTEM STATUS</div><p><span className={online?"dot on":"dot"}/>{online?"API connected":"API disconnected"}</p><small>{apiMessage}</small><button className="text-button" onClick={()=>void health()}>↻ Refresh connection</button><div className="version">RESEARCH BUILD 0.4</div></div>
+    </aside>
+    <main>
+      <header className="topbar"><span>RESEARCH ENVIRONMENT <b>/</b> {nav.find(n=>n[0]===active)?.[1]}</span><span className="local"><i/> LOCAL SIMULATION <b className="avatar">QS</b></span></header>
+      <section id="overview" className="section">
+        <div className="hero"><div><div className="eyebrow">— QUANTUM SIGNATURE SECURITY</div><h1>Adversarial testing.<br/><em>Quantum precision.</em></h1><p>A controlled environment to stress-test quantum-state verification, explore attack surfaces, and measure protocol resilience.</p></div><div className="orbit" aria-hidden="true"><div className="orbit-ring r1"/><div className="orbit-ring r2"/><div className="orbit-center">Q</div><span>|ψ⟩</span><small>X · Y · Z</small></div></div>
+        <div className="section-head"><div><small>01 / SYSTEM OVERVIEW</small><h2>Simulation telemetry</h2></div><label>LIVE FROM LOCAL API</label></div>
+        <div className="metrics"><Metric label="ATTACK VECTORS" value="08" note="Available experiment models"/><Metric label="TEST STATES" value="06" note="Pauli eigenstate library"/><Metric label="VERIFICATION" value="SWAP" note="Ideal repeated measurement"/><Metric label="ENGINE STATUS" value={online?"ONLINE":"OFFLINE"} note={online?"Backend responding":"Waiting for backend"}/></div>
+      </section>
+
+      <section id="attacks" className="section">
+        <div className="section-head"><div><small>02 / ADVERSARIAL ANALYSIS</small><h2>Attack simulation lab</h2></div><label>MONTE CARLO EXPERIMENT</label></div>
+        <div className="lab-grid">
+          <form className="panel" onSubmit={runAttack}>
+            <div className="panel-head"><div><small>EXPERIMENT CONFIGURATION</small><h3>Define your attack</h3></div><span className="glyph">⌘</span></div>
+            <label>ATTACK VECTOR</label><select value={attack} onChange={e=>setAttack(e.target.value)}>{ATTACKS.map(a=><option key={a[0]} value={a[0]}>{a[1]} — {a[2]}</option>)}</select>
+            <div className="fields"><div><label>REFERENCE STATE</label><select value={state} onChange={e=>setState(e.target.value)}>{STATES.map(s=><option key={s}>{s}</option>)}</select></div><div><label>MEASUREMENT BASIS</label><select value={basis} onChange={e=>setBasis(e.target.value)}><option>X</option><option>Y</option><option>Z</option></select></div></div>
+            <div className="range-head"><label>ATTACK PROBABILITY</label><b>{pct(strength)}</b></div><input className="range" type="range" min="0" max="1" step=".05" value={strength} onChange={e=>setStrength(+e.target.value)}/><div className="range-ends"><span>0% · NO ATTACK</span><span>100% · EVERY TRIAL</span></div>
+            <div className="fields"><div><label>TRIALS</label><input type="number" min="20" max="10000" value={trials} onChange={e=>setTrials(+e.target.value)}/></div><div><label>TEST REPETITIONS</label><input type="number" min="1" max="10000" value={reps} onChange={e=>setReps(+e.target.value)}/></div><div><label>ACCEPTANCE THRESHOLD</label><input type="number" min=".51" max="1" step=".01" value={threshold} onChange={e=>setThreshold(+e.target.value)}/></div><div><label>RANDOM SEED</label><input type="number" value={seed} onChange={e=>setSeed(+e.target.value)}/></div></div>
+            <div className="hint"><b>i</b><span>{chosen?.[2]}. Detection is conditional on attack-applied trials; false positives are reported separately.</span></div>
+            <button className="primary" disabled={!online||loading}>{loading?"◌ Running experiment…":"Run adversarial experiment ↗"}</button>
+          </form>
+          <div className="panel result-panel">
+            <div className="panel-head"><div><small>EXPERIMENT OUTPUT</small><h3>Verification results</h3></div><span className="chip">{result?"RESULT READY":"AWAITING RUN"}</span></div>
+            {result?<><div className="main-result"><label>ATTACK DETECTION RATE</label><strong>{pct(result.detection_rate)}</strong><small>95% CI · {pct(result.detection_rate_95ci[0])} – {pct(result.detection_rate_95ci[1])}</small></div>
+              <div className="bar"><div><span>Detection rate</span><b>{pct(result.detection_rate)}</b></div><i><span style={{width:pct(result.detection_rate)}}/></i></div>
+              <div className="bar"><div><span>False-positive rate</span><b>{pct(result.false_positive_rate)}</b></div><i className="false"><span style={{width:pct(result.false_positive_rate)}}/></i></div>
+              <div className="stats"><div><small>ATTACKED TRIALS</small><b>{result.attacked_trials}</b></div><div><small>UNDETECTED</small><b>{result.undetected_attacks}</b></div><div><small>MEAN FIDELITY</small><b>{result.mean_state_fidelity.toFixed(4)}</b></div><div><small>FALSE POSITIVES</small><b>{result.false_positives}</b></div></div>
+              <div className="analyst"><small>ANALYST NOTE</small><p>{result.interpretation}</p><span>Method: {result.detection_method.replaceAll("_"," ")} · Seed: {result.seed}</span></div>
+            </>:<div className="empty"><div>⌁</div><b>No experiment executed</b><p>Configure an attack vector and run your first simulation to populate this panel with detection statistics.</p></div>}
+          </div>
+        </div>
+        {result&&<div className="notice"><b>MODEL LIMITATIONS</b><span>{result.limitations.join(" ")}</span></div>}
+        {error&&<div className="error" role="alert">{error}</div>}
+      </section>
+
+      <section id="quantum" className="section">
+        <div className="section-head"><div><small>03 / QUANTUM PRIMITIVES</small><h2>Protocol workbench</h2></div><label>IDEAL STATE-VECTOR MODEL</label></div>
+        <div className="tools-grid">
+          <div className="panel tool"><div className="panel-head"><div><small>TELEPORTATION</small><h3>Quantum state transfer</h3></div><span className="glyph">⟷</span></div><p>Simulate an ideal Bell-pair teleportation circuit and inspect Alice's Bell measurement and Bob's Pauli correction.</p><label>INPUT STATE</label><select value={state} onChange={e=>setState(e.target.value)}>{STATES.map(s=><option key={s}>{s}</option>)}</select><button className="secondary" disabled={!online||teleLoading} onClick={runTeleport}>{teleLoading?"Simulating…":"Simulate teleportation ↗"}</button>
+            {teleport&&<div className="tool-output"><div><small>BELL OUTCOME</small><b>|{teleport.measurement.join("")}⟩</b></div><div><small>PAULI CORRECTION</small><b>{teleport.correction}</b></div><div><small>RECOVERED FIDELITY</small><b className="good">{teleport.fidelity.toFixed(8)}</b></div></div>}
+          </div>
+          <div className="panel tool"><div className="panel-head"><div><small>QUANTUM ONE-TIME PAD</small><h3>Encryption round trip</h3></div><span className="glyph">⌑</span></div><p>Apply the demonstration four-bit enhanced QOTP transform, then decrypt and compare with the original state.</p><label>INPUT STATE</label><select value={qState} onChange={e=>setQState(e.target.value)}>{STATES.map(s=><option key={s}>{s}</option>)}</select><label>FOUR-BIT DEMO KEY</label><input value={key} maxLength={4} onChange={e=>setKey(e.target.value.replace(/[^01]/g,"").slice(0,4))}/><button className="secondary" disabled={!online||qLoading||key.length!==4} onClick={runQotp}>{qLoading?"Validating…":"Run QOTP round trip ↗"}</button>
+            {qotp&&<div className="tool-output"><div><small>ROUND-TRIP FIDELITY</small><b>{qotp.roundtrip_fidelity.toFixed(8)}</b></div><div><small>RESULT</small><b className="good">{qotp.status}</b></div></div>}<small className="warning">Demonstration only. Never use prototype keys for real cryptography.</small>
+          </div>
+        </div>
+      </section>
+
+      <section id="security" className="section">
+        <div className="section-head"><div><small>04 / STATISTICAL SECURITY</small><h2>False-acceptance analysis</h2></div><label>MODEL-DEPENDENT BOUND</label></div>
+        <div className="tools-grid">
+          <form className="panel tool" onSubmit={calcBound}><div className="panel-head"><div><small>BOUND CALCULATOR</small><h3>Configure parameters</h3></div><span className="glyph">ƒ</span></div><label>MAXIMUM ADVERSARIAL FIDELITY · FMAX</label><input type="number" min="0" max="1" step=".01" value={fmax} onChange={e=>setFmax(+e.target.value)}/><label>VERIFICATION REPETITIONS · λ</label><input type="number" min="1" max="100000" value={lambda} onChange={e=>setLambda(+e.target.value)}/><div className="formula">P(false accept) ≤ ((1 + Fmax) / 2)<sup>λ</sup></div><button className="secondary" disabled={!online}>Calculate upper bound ↗</button></form>
+          <div className="panel bound-result"><small>CALCULATED UPPER BOUND</small><strong>{bound===null?"—":bound.toExponential(4)}</strong><p>{bound===null?"Enter model parameters and calculate the theoretical upper bound under the stated assumptions.": "For Fmax = "+fmax+" and λ = "+lambda+". This bound assumes repeated independent ideal tests."}</p><div className="notice"><b>CAUTION</b><span>This expression is not a universal security guarantee. Validity depends on the protocol and threat model.</span></div></div>
+        </div>
+      </section>
+
+      <section className="section"><div className="section-head"><div><small>SESSION ACTIVITY</small><h2>Recent experiments</h2></div><label>THIS BROWSER SESSION</label></div>
+        {history.length?<div className="history"><div className="history-row history-head"><span>ATTACK VECTOR</span><span>DETECTION</span><span>FALSE POSITIVE</span><span>TIME</span></div>{history.map(h=><div className="history-row" key={h.id}><b>{h.attack.replaceAll("_"," ")}</b><span>{pct(h.detection)}</span><span>{pct(h.fp)}</span><span>{h.time}</span></div>)}</div>:<div className="history-empty">No experiments in this session yet. Your runs will appear here.</div>}
+      </section>
+      <footer><span>Q-SHIELD · QUANTUM SIGNATURE SECURITY ANALYSIS</span><span>RESEARCH PROTOTYPE · NOT FOR PRODUCTION CRYPTOGRAPHY</span></footer>
+    </main>
+  </div>;
+}
