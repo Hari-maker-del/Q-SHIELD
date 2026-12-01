@@ -193,3 +193,15 @@ Phase 12 evaluates actual end-to-end Alice–Bob–Trent verifier decisions, rep
 - CI artifact: `q-shield-phase12-security-evaluation`
 
 The results are empirical for this idealized simulator and are not a formal cryptographic security proof.
+
+
+## Phase 13 — Quantum Protocol Threshold Optimization
+
+Phase 13 sweeps acceptance thresholds using Phase 12 end-to-end protocol decisions, reuses random seeds for paired comparisons, estimates pooled FAR/FRR with Wilson intervals, and identifies balanced-error and FRR-constrained operating points.
+
+- API: `POST /api/evaluation/phase13`
+- Report: `python -m qshield.phase13_report --output-dir ../phase13-report --seed 20261301`
+- Documentation: [Phase 13 threshold optimization](docs/phase13-threshold-optimization.md)
+- CI artifact: `q-shield-phase13-threshold-optimization`
+
+Recommendations are simulator- and scenario-dependent operating points, not universal cryptographic thresholds.
