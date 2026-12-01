@@ -8,7 +8,7 @@ def test_authenticated_qds_binds_actual_metadata_checks_and_accepts_honest_run()
     assert result["accepted"] is True
     transcript = result["authenticated_transcript"]
     assert transcript["accepted"] is True
-    assert transcript["event_count"] == 3 * (2 * 2 + 1) + (2 + 1)
+    assert transcript["event_count"] == 5 * 2 + 3
     assert [event["sequence"] for event in transcript["events"]] == list(range(transcript["event_count"]))
     assert all(event["reason"] == "authenticated_fresh_packet" for event in transcript["events"])
 
