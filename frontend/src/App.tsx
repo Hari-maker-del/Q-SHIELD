@@ -18,6 +18,7 @@ type TeleportResult = {measurement:number[];correction:string;fidelity:number};
 type HistoryItem = {id:number;attack:string;detection:number;fp:number;time:string};
 type CircuitOp = {type:"gate"|"channel"|"measure";name:string;targets:number[];probability?:number;params?:{theta:number}};
 type CircuitResult = {n_qubits:number;density_matrix:number[][][];measurement_probabilities:number[];purity:number;von_neumann_entropy_bits:number;trace:number;events:{index:number;type:string;name?:string;targets:number[];outcome?:number;probability?:number}[];limitations:string[]};
+type Phase11Result = {attack_type:string;signal_qubits:number;attack_position:number;attack_strength:number;repetitions:number;seed:number;mean_fidelity:number;fidelity_min:number;fidelity_max:number;mean_trace_distance:number;mean_signal_purity:number;mean_signal_entropy_bits:number;mean_probe_entropy_bits:number;mean_signal_probe_mutual_information_bits:number;flagged_runs:number;detection_rate:number;detection_rate_wilson_95ci:number[];per_run:{run:number;fidelity:number;trace_distance:number;flagged:boolean}[];attack_events:{index:number;type:string;name?:string;targets:number[]}[];interpretation:string;limitations:string[]};
 type ProtocolResult = {
   status:string;accepted:boolean;attack:string;attack_stage:string;attack_applied:boolean;
   rejection_stage:string|null;trent_verification:{accepted:boolean;state_fidelity:number;equal_fraction:number;equal_count:number;repetitions:number}|null;
@@ -45,6 +46,10 @@ export default function App() {
   const [circuitQubits,setCircuitQubits]=useState(2),[circuitOps,setCircuitOps]=useState<CircuitOp[]>([]);
   const [gateTarget,setGateTarget]=useState(0),[channelProbability,setChannelProbability]=useState(.15),[rotationAngle,setRotationAngle]=useState(1.5708);
   const [circuitResult,setCircuitResult]=useState<CircuitResult|null>(null),[circuitLoading,setCircuitLoading]=useState(false);
+  const [phase11Qubits,setPhase11Qubits]=useState(2),[phase11State,setPhase11State]=useState("X+"),[phase11Ops,setPhase11Ops]=useState<CircuitOp[]>([]);
+  const [phase11Attack,setPhase11Attack]=useState("entangling_probe"),[phase11Position,setPhase11Position]=useState(0),[phase11Target,setPhase11Target]=useState(0);
+  const [phase11Strength,setPhase11Strength]=useState(.2),[phase11Repeats,setPhase11Repeats]=useState(20),[phase11Threshold,setPhase11Threshold]=useState(.95);
+  const [phase11Result,setPhase11Result]=useState<Phase11Result|null>(null),[phase11Loading,setPhase11Loading]=useState(false);
   const chosen=useMemo(()=>ATTACKS.find(x=>x[0]===attack),[attack]);
 
   const health=useCallback(async()=>{
@@ -94,7 +99,7 @@ export default function App() {
     try{const d=await request("/api/security/false-accept-probability",{f_max:fmax,repetitions:lambda,acceptance_threshold:threshold});setBound(d.false_accept_probability);}
     catch(err){setError(err instanceof Error?err.message:"API request failed");}
   }
-  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["protocol","Signature protocol","05"],["security","Security bounds","06"]];
+  const nav=[["overview","Overview","01"],["attacks","Attack lab","02"],["quantum","Quantum tools","03"],["circuit","Circuit lab","04"],["phase11","Adversarial lab","05"],["protocol","Signature protocol","06"],["security","Security bounds","07"]];
 
   function addGate(name:string, targets:number[]) {
     setCircuitOps(ops=>[...ops,{type:"gate",name,targets,...(["rx","ry","rz"].includes(name)?{params:{theta:rotationAngle}}:{})}]);setCircuitResult(null);
@@ -114,7 +119,26 @@ export default function App() {
     finally {setCircuitLoading(false);}
   }
 
-  return <div className="shell">
+
+  function addPhase11Operation(name:string, targets:number[], type:"gate"|"channel"="gate") {
+    const op:CircuitOp=type==="channel"?{type,name,targets,probability:phase11Strength}:{type,name,targets};
+    setPhase11Ops(items=>[...items,op]);setPhase11Result(null);
+    setPhase11Position(items=>Math.min(items,phase11Ops.length+1));
+  }
+  async function runPhase11() {
+    setPhase11Loading(true);setError("");
+    try {
+      const d=await request("/api/advanced/circuit-experiment",{
+        signal_qubits:phase11Qubits,initial_labels:Array(phase11Qubits).fill(phase11State),
+        operations:phase11Ops,attack_type:phase11Attack,attack_position:phase11Position,
+        attack_target:phase11Target,attack_strength:phase11Strength,repetitions:phase11Repeats,
+        detection_threshold:phase11Threshold,seed
+      }) as Phase11Result;
+      setPhase11Result(d);
+    } catch(err) {setError(err instanceof Error?err.message:"Phase 11 experiment failed");}
+    finally {setPhase11Loading(false);}
+  }
+\n  return <div className="shell">
     <aside className="sidebar">
       <a className="brand" href="#overview"><span className="brand-icon">Q</span><span><b>Q-SHIELD</b><small>QUANTUM SECURITY LAB</small></span></a>
       <div className="side-label">WORKSPACE</div>
@@ -200,6 +224,56 @@ export default function App() {
           <label>DENSITY MATRIX · MAGNITUDE</label>
           <div className="matrix-grid" style={{gridTemplateColumns:"repeat("+circuitResult.density_matrix.length+", minmax(0,1fr))"}}>{circuitResult.density_matrix.flatMap((row,i)=>row.map((cell,j)=>{const mag=Math.hypot(cell[0],cell[1]);return <div key={i+"-"+j} title={"ρ["+i+","+j+"] = "+cell[0].toFixed(4)+(cell[1]>=0?"+":"")+cell[1].toFixed(4)+"i"} style={{background:"rgba(98,216,209,"+(Math.min(1,mag)*.8+.06)+")"}}>{mag.toFixed(2)}</div>}))}</div>
           <div className="notice"><b>MODEL LIMITATIONS</b><span>{circuitResult.limitations.join(" ")}</span></div>
+        </div>}
+      </section>
+\n
+      <section id="phase11" className="section">
+        <div className="section-head"><div><small>05 / ADVERSARIAL CIRCUIT ANALYSIS</small><h2>Advanced quantum attack playground</h2></div><label>IDEAL VS ATTACKED EXECUTION</label></div>
+        <div className="phase11-layout">
+          <div className="panel tool">
+            <div className="panel-head"><div><small>EXPERIMENT DESIGN</small><h3>Configure the signal circuit</h3></div><span className="glyph">⌘</span></div>
+            <label>SIGNAL REGISTER</label>
+            <select value={phase11Qubits} onChange={e=>{setPhase11Qubits(+e.target.value);setPhase11Ops([]);setPhase11Target(0);setPhase11Position(0);setPhase11Result(null);}}>{[1,2,3,4].map(n=><option key={n} value={n}>{n} signal qubit{n>1?"s":""} + probe ancilla</option>)}</select>
+            <label>INITIAL STATE FOR EACH SIGNAL QUBIT</label>
+            <select value={phase11State} onChange={e=>{setPhase11State(e.target.value);setPhase11Result(null);}}>{STATES.map(v=><option key={v}>{v}</option>)}</select>
+            <label>SELECT GATE TARGET</label>
+            <select value={phase11Target} onChange={e=>setPhase11Target(+e.target.value)}>{Array.from({length:phase11Qubits},(_,i)=><option key={i} value={i}>Qubit {i}</option>)}</select>
+            <div className="gate-palette">{["h","x","y","z"].map(g=><button type="button" key={g} onClick={()=>addPhase11Operation(g,[phase11Target])}>{g.toUpperCase()}</button>)}{phase11Qubits>1&&<button type="button" onClick={()=>addPhase11Operation("cnot",[0,1])}>CNOT 0→1</button>}</div>
+            <label>ADD CHANNEL TO SELECTED SIGNAL QUBIT</label>
+            <select defaultValue="" onChange={e=>{if(e.target.value)addPhase11Operation(e.target.value,[phase11Target],"channel");e.target.value="";}}><option value="" disabled>Choose noise channel…</option>{["bit_flip","phase_flip","depolarizing","amplitude_damping","phase_damping"].map(v=><option key={v} value={v}>{v.replace(/_/g," ")}</option>)}</select>
+            <div className="operation-list"><small>SIGNAL CIRCUIT · {phase11Ops.length} OPERATIONS</small>{phase11Ops.length?phase11Ops.map((op,i)=><div className="operation-row" key={i}><span>{String(i+1).padStart(2,"0")}</span><b>{op.type==="channel"?"NOISE · ":""}{op.name.toUpperCase()}</b><small>q{op.targets.join(", q")}</small><button type="button" onClick={()=>{setPhase11Ops(items=>items.filter((_,j)=>j!==i));setPhase11Position(p=>Math.min(p,Math.max(0,phase11Ops.length-1)));setPhase11Result(null);}}>×</button></div>):<p className="empty-inline">Add gates to create the signal circuit. An empty circuit is also valid.</p>}</div>
+          </div>
+          <div className="panel tool">
+            <div className="panel-head"><div><small>ATTACK INJECTION</small><h3>Choose adversarial strategy</h3></div><span className="glyph">⚡</span></div>
+            <label>ATTACK MODEL</label>
+            <select value={phase11Attack} onChange={e=>{setPhase11Attack(e.target.value);setPhase11Result(null);}}>{[["entangling_probe","Entangling ancilla probe"],["bit_flip","Bit-flip channel"],["phase_flip","Phase-flip channel"],["depolarizing","Depolarizing channel"],["amplitude_damping","Amplitude damping"],["phase_damping","Phase damping"],["coherent_rotation","Coherent RZ rotation"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+            <label>INSERT ATTACK AFTER OPERATION</label>
+            <input type="number" min="0" max={phase11Ops.length} value={phase11Position} onChange={e=>setPhase11Position(Math.max(0,Math.min(phase11Ops.length,+e.target.value)))}/>
+            <small className="field-note">0 = before the first operation; {phase11Ops.length} = after the final operation.</small>
+            <div className="range-head"><label>{phase11Attack==="coherent_rotation"?"ROTATION ANGLE":"ATTACK PROBABILITY"}</label><b>{phase11Attack==="coherent_rotation"?phase11Strength.toFixed(2)+" rad":pct(phase11Strength)}</b></div>
+            <input className="range" type="range" min="0" max={phase11Attack==="coherent_rotation"?6.2832:1} step=".05" value={phase11Strength} onChange={e=>setPhase11Strength(+e.target.value)}/>
+            <label>REPEATED RUNS</label><input type="number" min="1" max="200" value={phase11Repeats} onChange={e=>setPhase11Repeats(Math.max(1,Math.min(200,+e.target.value)))}/>
+            <div className="range-head"><label>FIDELITY FLAG THRESHOLD</label><b>{pct(phase11Threshold)}</b></div>
+            <input className="range" type="range" min=".51" max="1" step=".01" value={phase11Threshold} onChange={e=>setPhase11Threshold(+e.target.value)}/>
+            <div className="hint"><b>i</b><span>Each attacked run includes a separate probe ancilla. The engine traces it out before comparing the signal state with the ideal reference.</span></div>
+            <button className="primary" disabled={!online||phase11Loading} onClick={runPhase11}>{phase11Loading?"Running adversarial trials…":"Run ideal vs attacked comparison ↗"}</button>
+          </div>
+        </div>
+        {phase11Result&&<div className="panel phase11-results">
+          <div className="panel-head"><div><small>PHASE 11 EXPERIMENT REPORT</small><h3>{phase11Result.attack_type.replace(/_/g," ").toUpperCase()}</h3></div><span className="chip">{phase11Result.repetitions} RUNS · SEED {phase11Result.seed}</span></div>
+          <div className="phase11-metrics">
+            <div><small>MEAN STATE FIDELITY</small><b>{phase11Result.mean_fidelity.toFixed(5)}</b></div>
+            <div><small>TRACE DISTANCE</small><b>{phase11Result.mean_trace_distance.toFixed(5)}</b></div>
+            <div><small>SIGNAL PURITY</small><b>{phase11Result.mean_signal_purity.toFixed(5)}</b></div>
+            <div><small>SIGNAL ENTROPY</small><b>{phase11Result.mean_signal_entropy_bits.toFixed(4)} bits</b></div>
+            <div><small>PROBE ENTROPY</small><b>{phase11Result.mean_probe_entropy_bits.toFixed(4)} bits</b></div>
+            <div><small>SIGNAL–PROBE MUTUAL INFO</small><b>{phase11Result.mean_signal_probe_mutual_information_bits.toFixed(4)} bits</b></div>
+          </div>
+          <div className="phase11-detection"><div><div><small>THRESHOLD-FLAGGED RUNS · NOT PROTOCOL DETECTION</small><b>{phase11Result.flagged_runs}/{phase11Result.repetitions} · {pct(phase11Result.detection_rate)}</b></div><small>WILSON 95% CI: {pct(phase11Result.detection_rate_wilson_95ci[0])} – {pct(phase11Result.detection_rate_wilson_95ci[1])}</small></div><i><b style={{width:pct(phase11Result.detection_rate)}}/></i></div>
+          <label>PER-RUN FIDELITY</label>
+          <div className="phase11-runs">{phase11Result.per_run.map(run=><div key={run.run} title={"Run "+run.run+" · fidelity "+run.fidelity.toFixed(5)}><span>{run.run}</span><i><b style={{width:pct(run.fidelity)}}/></i><strong>{run.fidelity.toFixed(3)}</strong></div>)}</div>
+          <div className="analyst"><small>INTERPRETATION</small><p>{phase11Result.interpretation}</p></div>
+          <div className="notice"><b>MODEL LIMITATIONS</b><span>{phase11Result.limitations.join(" ")}</span></div>
         </div>}
       </section>
 \n      <section id="protocol" className="section">
