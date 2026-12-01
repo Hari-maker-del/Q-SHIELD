@@ -130,6 +130,8 @@ npm run preview
 | POST | `/api/attack` | Adversarial experiment |
 | POST | `/api/qotp/roundtrip` | QOTP demonstration round trip |
 | POST | `/api/security/false-accept-bound` | Statistical bound calculation |
+| GET | `/api/protocol/attacks` | Protocol attack catalogue and injection stages |
+| POST | `/api/protocol/run` | End-to-end Alice–Bob–Trent protocol simulation |
 
 ## Mathematical model
 
@@ -147,7 +149,7 @@ Under the repeated-independent-test assumptions of the reference model:
 
 This is not a universal security guarantee. Applicability depends on protocol details, state assumptions, adversary capabilities, and independence conditions.
 
-## Assumptions and limitations
+## End-to-end protocol simulator\n\nThe initial single-qubit arbitrated-signature demonstration models Alice preparing independent copies from a known state description, teleporting a message to Bob, Bob relaying it to Trent, Trent decrypting a QOTP-protected reference and performing a statistical comparison, and Bob performing a final comparison after Trent returns the checked state. Attacks can be injected at each transfer boundary. Replay and impersonation are abstract guard demonstrations. See [docs/protocol-workflow.md](docs/protocol-workflow.md).\n\n## Assumptions and limitations
 
 - Idealized single-qubit simulator; no physical quantum hardware or channel.
 - No real QKD or hardware-backed key generation.
@@ -164,7 +166,7 @@ This is not a universal security guarantee. Applicability depends on protocol de
 - [x] Phase 2 — Initial quantum simulation core
 - [x] Phase 3 — Initial adversarial attack engine and API
 - [x] Phase 4 — React dashboard and API integration (initial implementation)
-- [ ] Phase 5 — End-to-end Alice–Bob–Trent signature workflow
+- [x] Phase 5 — Initial end-to-end Alice–Bob–Trent signature workflow
 - [ ] Phase 6 — Validation, reproducibility, formal analysis, and demonstration
 
 ## License
